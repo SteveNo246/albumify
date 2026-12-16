@@ -32,7 +32,7 @@ class MetroTheme {
           fontWeight: FontWeight.w300, color: fg, letterSpacing: -0.5),
         iconTheme: IconThemeData(color: fg, size: 22),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: isDark ? const Color(0xFF1D1D1D) : const Color(0xFFF5F5F5),
         elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
         margin: EdgeInsets.zero,

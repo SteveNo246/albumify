@@ -30,7 +30,7 @@ class FluentTheme {
         titleTextStyle: TextStyle(fontFamily: 'SegoeUI', fontSize: 20, fontWeight: FontWeight.w600, color: fg),
         iconTheme: IconThemeData(color: fg),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: card, elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: border)),
         shadowColor: Colors.transparent, margin: const EdgeInsets.all(4),

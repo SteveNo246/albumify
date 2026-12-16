@@ -37,11 +37,11 @@ class MusicScanner {
             album: s.album ?? '未知专辑',
             albumId: (s.albumId ?? 0).toString(),
             trackNumber: s.track ?? 0,
-            discNumber: s.disc ?? 1,
+            discNumber: (s.getMap['disc_number'] as int?) ?? 1,
             duration: Duration(milliseconds: s.duration ?? 0),
             filePath: s.data,
             albumArtPath: null,
-            year: s.year ?? 0,
+            year: (s.getMap['year'] as int?) ?? 0,
             genre: s.genre,
           )).toList();
 
@@ -49,7 +49,7 @@ class MusicScanner {
         id: entry.key.toString(),
         title: first.album ?? '未知专辑',
         artist: first.artist ?? '未知艺术家',
-        year: first.year ?? 0,
+        year: (first.getMap['year'] as int?) ?? 0,
         trackCount: tracks.length,
         tracks: tracks,
       ));
@@ -62,7 +62,7 @@ class MusicScanner {
   static Future<List<int>> getAlbumArt(int albumId) async {
     try {
       final art = await _audioQuery.queryArtwork(albumId, ArtworkType.AUDIO);
-      return art;
+      return art ?? [];
     } catch (_) {
       return [];
     }

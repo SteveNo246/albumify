@@ -31,7 +31,7 @@ class WinUI3Theme {
         titleTextStyle: TextStyle(fontFamily: 'SegoeUI', fontSize: 20, fontWeight: FontWeight.w600, color: fg),
         iconTheme: IconThemeData(color: fg, size: 18),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: card, elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4), side: BorderSide(color: border)),
         shadowColor: Colors.transparent,

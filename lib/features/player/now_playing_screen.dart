@@ -43,7 +43,7 @@ class NowPlayingScreen extends ConsumerWidget {
               const Spacer(flex: 1),
               Container(
                 width: MediaQuery.sizeOf(context).width * 0.7,
-                aspectRatio: 1,
+                height: MediaQuery.sizeOf(context).width * 0.7,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surface,
                   borderRadius: BorderRadius.circular(8),
