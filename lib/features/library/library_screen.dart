@@ -1,60 +1,144 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:on_audio_query/on_audio_query.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../../core/audio/audio_engine.dart';
+import '../../core/audio/metadata_parser.dart';
 import '../../core/models/album.dart';
 
 final albumsProvider = StateProvider<List<Album>>((ref) => []);
+final scanningProvider = StateProvider<bool>((ref) => false);
 
-class LibraryScreen extends ConsumerWidget {
+class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends ConsumerState<LibraryScreen> {
+  bool _permissionDenied = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initScan();
+  }
+
+  Future<void> _initScan() async {
+    final granted = await Permission.audio.request().isGranted ||
+        await Permission.storage.request().isGranted;
+    if (!granted) {
+      setState(() => _permissionDenied = true);
+      return;
+    }
+    await _scanLibrary();
+  }
+
+  Future<void> _scanLibrary() async {
+    ref.read(scanningProvider.notifier).state = true;
+    try {
+      final albums = await MusicScanner.scanLibrary();
+      ref.read(albumsProvider.notifier).state = albums;
+    } catch (e) {
+      debugPrint('扫描失败: $e');
+    }
+    ref.read(scanningProvider.notifier).state = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final albums = ref.watch(albumsProvider);
+    final isScanning = ref.watch(scanningProvider);
     final playback = ref.watch(playbackStateProvider);
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Library')),
-      body: albums.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.music_off, size: 64, color: theme.colorScheme.onSurface.withOpacity(0.3)),
-                  const SizedBox(height: 16),
-                  Text('No albums found', style: theme.textTheme.bodyLarge),
-                  const SizedBox(height: 8),
-                  Text('Add music files to your device', style: theme.textTheme.bodyMedium),
-                ],
-              ),
-            )
-          : GridView.builder(
-              padding: const EdgeInsets.all(12),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: MediaQuery.sizeOf(context).width > 900 ? 5
-                    : MediaQuery.sizeOf(context).width > 600 ? 4 : 2,
-                childAspectRatio: 0.8,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              itemCount: albums.length,
-              itemBuilder: (context, index) {
-                final album = albums[index];
-                final isCurrentAlbum = playback.currentTrack?.albumId == album.id;
-                return _AlbumCard(
-                  album: album,
-                  isPlaying: isCurrentAlbum && playback.isPlaying,
-                  onTap: () => _showAlbumDetail(context, ref, album),
-                );
-              },
-            ),
+      appBar: AppBar(
+        title: const Text('音乐库'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: '重新扫描',
+            onPressed: isScanning ? null : _scanLibrary,
+          ),
+        ],
+      ),
+      body: _buildBody(theme, albums, isScanning, playback),
     );
   }
 
-  void _showAlbumDetail(BuildContext context, WidgetRef ref, Album album) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => AlbumDetailScreen(album: album)));
+  Widget _buildBody(ThemeData theme, List<Album> albums, bool isScanning, PlaybackState playback) {
+    if (_permissionDenied) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.lock_outline, size: 64, color: theme.colorScheme.onSurface.withOpacity(0.3)),
+              const SizedBox(height: 16),
+              Text('需要存储权限才能读取音乐', style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () async {
+                  await openAppSettings();
+                },
+                icon: const Icon(Icons.settings),
+                label: const Text('打开设置授权'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (isScanning) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (albums.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.music_off_outlined, size: 64, color: theme.colorScheme.onSurface.withOpacity(0.3)),
+            const SizedBox(height: 16),
+            Text('未找到音乐文件', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text('请将音乐文件放入设备存储后点击刷新', style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _scanLibrary,
+              icon: const Icon(Icons.refresh),
+              label: const Text('重新扫描'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return GridView.builder(
+      padding: const EdgeInsets.all(12),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: MediaQuery.sizeOf(context).width > 900 ? 5
+            : MediaQuery.sizeOf(context).width > 600 ? 4 : 2,
+        childAspectRatio: 0.75,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemCount: albums.length,
+      itemBuilder: (context, index) {
+        final album = albums[index];
+        final isCurrentAlbum = playback.currentTrack?.albumId == album.id;
+        return _AlbumCard(
+          album: album,
+          isPlaying: isCurrentAlbum && playback.isPlaying,
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => AlbumDetailScreen(album: album))),
+        );
+      },
+    );
   }
 }
 
@@ -79,25 +163,16 @@ class _AlbumCard extends StatelessWidget {
               child: Container(
                 width: double.infinity,
                 color: theme.colorScheme.surface,
-                child: album.coverPath != null
-                    ? Image.file(
-                        File(album.coverPath!),
-                        fit: BoxFit.cover,
-                      )
-                    : Center(
-                        child: Icon(Icons.album, size: 48,
-                          color: theme.colorScheme.onSurface.withOpacity(0.2)),
-                      ),
+                child: Center(
+                  child: Icon(Icons.album_outlined, size: 48,
+                    color: theme.colorScheme.onSurface.withOpacity(0.2)),
+                ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-              child: Text(
-                album.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium,
-              ),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+              child: Text(album.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
@@ -108,13 +183,10 @@ class _AlbumCard extends StatelessWidget {
                     const SizedBox(width: 4),
                   ],
                   Expanded(
-                    child: Text(
-                      album.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium,
-                    ),
+                    child: Text(album.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium),
                   ),
+                  Text('${album.trackCount}首', style: theme.textTheme.labelSmall),
                 ],
               ),
             ),
@@ -145,13 +217,12 @@ class AlbumDetailScreen extends ConsumerWidget {
               child: Row(
                 children: [
                   Container(
-                    width: 120,
-                    height: 120,
+                    width: 120, height: 120,
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surface,
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Icon(Icons.album, size: 48,
+                    child: Icon(Icons.album_outlined, size: 48,
                       color: theme.colorScheme.onSurface.withOpacity(0.2)),
                   ),
                   const SizedBox(width: 16),
@@ -163,13 +234,12 @@ class AlbumDetailScreen extends ConsumerWidget {
                         const SizedBox(height: 4),
                         Text(album.artist, style: theme.textTheme.titleMedium),
                         const SizedBox(height: 8),
-                        Text('${sortedTracks.length} tracks',
-                          style: theme.textTheme.bodyMedium),
+                        Text('${sortedTracks.length} 首曲目', style: theme.textTheme.bodyMedium),
                         const SizedBox(height: 12),
                         FilledButton.icon(
                           onPressed: () => ref.read(playbackStateProvider.notifier).playAlbum(album),
                           icon: const Icon(Icons.play_arrow),
-                          label: const Text('Play Album'),
+                          label: const Text('播放专辑'),
                         ),
                       ],
                     ),
@@ -183,23 +253,15 @@ class AlbumDetailScreen extends ConsumerWidget {
               final track = sortedTracks[index];
               final isCurrent = playback.currentTrack?.id == track.id;
               return ListTile(
-                leading: Text(
-                  '${track.trackNumber}',
+                leading: Text('${track.trackNumber}',
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: isCurrent ? theme.colorScheme.primary : null,
-                  ),
-                ),
+                    color: isCurrent ? theme.colorScheme.primary : null)),
                 title: Text(track.title, style: TextStyle(
                   color: isCurrent ? theme.colorScheme.primary : null,
-                  fontWeight: isCurrent ? FontWeight.w600 : null,
-                )),
-                subtitle: Text(
-                  _formatDuration(track.duration),
-                  style: theme.textTheme.bodyMedium,
-                ),
+                  fontWeight: isCurrent ? FontWeight.w600 : null)),
+                subtitle: Text(_formatDuration(track.duration), style: theme.textTheme.bodyMedium),
                 trailing: isCurrent && playback.isPlaying
-                    ? Icon(Icons.equalizer, color: theme.colorScheme.primary)
-                    : null,
+                    ? Icon(Icons.equalizer, color: theme.colorScheme.primary) : null,
                 onTap: () => ref.read(playbackStateProvider.notifier)
                     .playTrack(track, contextQueue: sortedTracks),
               );

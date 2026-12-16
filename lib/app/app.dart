@@ -15,8 +15,9 @@ class AlbumPlayerApp extends ConsumerWidget {
     final themeMode = ref.watch(themeProvider);
 
     return MaterialApp(
-      title: 'Album Player',
+      title: '专辑播放器',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('zh', 'CN'),
       theme: ThemeFactory.build(themeMode, Brightness.light),
       darkTheme: ThemeFactory.build(themeMode, Brightness.dark),
       themeMode: ThemeMode.system,
@@ -46,22 +47,25 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeProvider);
 
+    // Metro: WP8 style bottom bar with text labels
     if (themeMode == AppThemeMode.metro) {
       return Scaffold(
         body: IndexedStack(index: _currentIndex, children: _screens),
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: _currentIndex,
           onTap: (i) => setState(() => _currentIndex = i),
+          type: BottomNavigationBarType.fixed,
           items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.album), label: 'Library'),
-            BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Search'),
-            BottomNavigationBarItem(icon: Icon(Icons.play_circle), label: 'Now Playing'),
-            BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Settings'),
+            BottomNavigationBarItem(icon: Icon(Icons.album_outlined), label: '音乐库'),
+            BottomNavigationBarItem(icon: Icon(Icons.search), label: '搜索'),
+            BottomNavigationBarItem(icon: Icon(Icons.play_circle_outline), label: '正在播放'),
+            BottomNavigationBarItem(icon: Icon(Icons.settings_outlined), label: '设置'),
           ],
         ),
       );
     }
 
+    // Fluent / WinUI3: NavigationBar for phones, NavigationRail for tablets
     return Scaffold(
       body: Row(
         children: [
@@ -71,10 +75,10 @@ class _MainShellState extends ConsumerState<MainShell> {
               onDestinationSelected: (i) => setState(() => _currentIndex = i),
               labelType: NavigationRailLabelType.all,
               destinations: const [
-                NavigationRailDestination(icon: Icon(Icons.album), label: Text('Library')),
-                NavigationRailDestination(icon: Icon(Icons.search), label: Text('Search')),
-                NavigationRailDestination(icon: Icon(Icons.play_circle), label: Text('Playing')),
-                NavigationRailDestination(icon: Icon(Icons.settings), label: Text('Settings')),
+                NavigationRailDestination(icon: Icon(Icons.album_outlined), label: Text('音乐库')),
+                NavigationRailDestination(icon: Icon(Icons.search), label: Text('搜索')),
+                NavigationRailDestination(icon: Icon(Icons.play_circle_outline), label: Text('播放')),
+                NavigationRailDestination(icon: Icon(Icons.settings_outlined), label: Text('设置')),
               ],
             ),
           Expanded(child: IndexedStack(index: _currentIndex, children: _screens)),
@@ -85,10 +89,10 @@ class _MainShellState extends ConsumerState<MainShell> {
               selectedIndex: _currentIndex,
               onDestinationSelected: (i) => setState(() => _currentIndex = i),
               destinations: const [
-                NavigationDestination(icon: Icon(Icons.album), label: 'Library'),
-                NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
-                NavigationDestination(icon: Icon(Icons.play_circle), label: 'Playing'),
-                NavigationDestination(icon: Icon(Icons.settings), label: 'Settings'),
+                NavigationDestination(icon: Icon(Icons.album_outlined), label: '音乐库'),
+                NavigationDestination(icon: Icon(Icons.search), label: '搜索'),
+                NavigationDestination(icon: Icon(Icons.play_circle_outline), label: '播放'),
+                NavigationDestination(icon: Icon(Icons.settings_outlined), label: '设置'),
               ],
             )
           : null,

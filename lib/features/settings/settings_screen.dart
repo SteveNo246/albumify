@@ -12,30 +12,22 @@ class SettingsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: const Text('设置')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Appearance', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.5)),
+          Text('外观', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.5)),
           const SizedBox(height: 8),
           ...AppThemeMode.values.map((mode) => _ThemeOptionTile(
-                mode: mode,
-                isSelected: currentTheme == mode,
-                onTap: () => ref.read(themeProvider.notifier).setTheme(mode),
-              )),
+                mode: mode, isSelected: currentTheme == mode,
+                onTap: () => ref.read(themeProvider.notifier).setTheme(mode))),
           const Divider(height: 32),
-          Text('About', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.5)),
+          Text('关于', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.5)),
           const SizedBox(height: 8),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text('Album Player'),
-            subtitle: const Text('v1.0.0'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.code),
-            title: const Text('Open Source'),
-            subtitle: const Text('Built with Flutter'),
-          ),
+          ListTile(leading: const Icon(Icons.info_outline),
+            title: const Text('专辑播放器'), subtitle: const Text('v1.1.0')),
+          ListTile(leading: const Icon(Icons.code),
+            title: const Text('开源项目'), subtitle: const Text('基于 Flutter 构建')),
         ],
       ),
     );
@@ -47,11 +39,7 @@ class _ThemeOptionTile extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
-  const _ThemeOptionTile({
-    required this.mode,
-    required this.isSelected,
-    required this.onTap,
-  });
+  const _ThemeOptionTile({required this.mode, required this.isSelected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -59,13 +47,10 @@ class _ThemeOptionTile extends StatelessWidget {
     return Card(
       color: isSelected ? theme.colorScheme.primary.withOpacity(0.08) : null,
       child: ListTile(
-        leading: Icon(
-          isSelected ? Icons.check_circle : Icons.circle_outlined,
-          color: isSelected ? theme.colorScheme.primary : null,
-        ),
+        leading: Icon(isSelected ? Icons.check_circle : Icons.circle_outlined,
+          color: isSelected ? theme.colorScheme.primary : null),
         title: Text(mode.label, style: TextStyle(
-          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-        )),
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400)),
         subtitle: Text(mode.description, style: theme.textTheme.bodyMedium),
         onTap: onTap,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
