@@ -37,7 +37,7 @@ class FluentLibraryScreen extends ConsumerWidget {
                       MaterialPageRoute(builder: (_) => AlbumDetailScreen(album: album))),
                 );
               },
-            ),
+            );
   }
 }
 
