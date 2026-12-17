@@ -20,19 +20,28 @@ class MusicScanner {
 
     if (songs.isEmpty) return [];
 
-    // Group by album name + artist (case-insensitive) for correct merging
+    // Group by album name only (case-insensitive).
+    // Different artists within the same album (compilations, feat.) stay together.
     final albumMap = <String, List<SongModel>>{};
     for (final song in songs) {
       final albumName = (song.album ?? '未知专辑').toLowerCase().trim();
-      final artistName = (song.artist ?? '未知艺术家').toLowerCase().trim();
-      final key = '$albumName||$artistName';
-      albumMap.putIfAbsent(key, () => []).add(song);
+      albumMap.putIfAbsent(albumName, () => []).add(song);
     }
 
     final albums = <Album>[];
     for (final entry in albumMap.entries) {
       final songsInAlbum = entry.value;
       final first = songsInAlbum.first;
+
+      // Pick the most common artist as the album-level artist
+      final artistCounts = <String, int>{};
+      for (final s in songsInAlbum) {
+        final a = s.artist ?? '未知艺术家';
+        artistCounts[a] = (artistCounts[a] ?? 0) + 1;
+      }
+      final albumArtist = artistCounts.entries
+          .reduce((a, b) => a.value >= b.value ? a : b)
+          .key;
 
       final tracks = songsInAlbum.map((s) => Track(
             id: s.id.toString(),
@@ -51,7 +60,7 @@ class MusicScanner {
       albums.add(Album(
         id: entry.key,
         title: first.album ?? '未知专辑',
-        artist: first.artist ?? '未知艺术家',
+        artist: albumArtist,
         year: _getIntFromMap(first, 'year') ?? 0,
         trackCount: tracks.length,
         tracks: tracks,
@@ -92,8 +101,7 @@ class MusicScanner {
       );
       for (final s in songs) {
         final name = (s.album ?? '').toLowerCase().trim();
-        final artist = (s.artist ?? '').toLowerCase().trim();
-        if ('$name||$artist' == albumKey) {
+        if (name == albumKey) {
           return await getSongArt(s.id);
         }
       }
