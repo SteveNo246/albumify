@@ -10,7 +10,6 @@ import '../../../shared/track_info.dart';
 import '../../../features/settings/settings_screen.dart';
 import '../../../features/player/now_playing_screen.dart';
 
-/// W10M Groove Music: hamburger menu only, no bottom nav bar
 class FluentLibraryScreen extends ConsumerStatefulWidget {
   const FluentLibraryScreen({super.key});
   @override
@@ -18,7 +17,22 @@ class FluentLibraryScreen extends ConsumerStatefulWidget {
 }
 
 class _FluentLibraryScreenState extends ConsumerState<FluentLibraryScreen> {
-  String _currentView = 'albums'; // albums, artists, songs, nowplaying, settings
+  String _currentView = 'albums';
+  String _searchQuery = '';
+  bool _searchOpen = false;
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() { _searchController.dispose(); super.dispose(); }
+
+  void _onSearchChanged(String q) => setState(() => _searchQuery = q);
+
+  void _toggleSearch() {
+    setState(() {
+      _searchOpen = !_searchOpen;
+      if (!_searchOpen) { _searchQuery = ''; _searchController.clear(); }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,46 +43,45 @@ class _FluentLibraryScreenState extends ConsumerState<FluentLibraryScreen> {
           onPressed: () => Scaffold.of(ctx).openDrawer())),
         title: Text(_viewTitle(_currentView)),
         actions: [
-          IconButton(icon: const Icon(Icons.search), onPressed: () => _showSearch(context)),
+          IconButton(icon: Icon(_searchOpen ? Icons.close : Icons.search), onPressed: _toggleSearch),
         ],
       ),
       drawer: _buildDrawer(theme),
-      body: _buildBody(_currentView),
+      body: Column(children: [
+        if (_searchOpen)
+          Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: TextField(controller: _searchController, autofocus: true,
+              decoration: InputDecoration(hintText: '搜索...', prefixIcon: const Icon(Icons.search), isDense: true,
+                suffixIcon: IconButton(icon: const Icon(Icons.close), onPressed: _toggleSearch)),
+              onChanged: _onSearchChanged)),
+        Expanded(child: _buildBody()),
+      ]),
     );
   }
 
   String _viewTitle(String view) => switch (view) {
-    'albums' => '专辑',
-    'artists' => '艺术家',
-    'songs' => '歌曲',
-    'nowplaying' => '正在播放',
-    'settings' => '设置',
-    _ => '专辑',
+    'albums' => '专辑', 'artists' => '艺术家', 'songs' => '歌曲',
+    'nowplaying' => '正在播放', 'settings' => '设置', _ => '专辑',
   };
 
-  Widget _buildBody(String view) {
-    switch (view) {
-      case 'albums': return const _FluentAlbumsGrid();
-      case 'artists': return const _FluentArtistsList();
-      case 'songs': return const _FluentSongsList();
+  Widget _buildBody() {
+    switch (_currentView) {
+      case 'albums': return _FluentAlbumsGrid(searchQuery: _searchQuery);
+      case 'artists': return _FluentArtistsList(searchQuery: _searchQuery);
+      case 'songs': return _FluentSongsList(searchQuery: _searchQuery);
       case 'nowplaying': return const NowPlayingScreen(embedded: true);
       case 'settings': return const SettingsScreen();
-      default: return const _FluentAlbumsGrid();
+      default: return _FluentAlbumsGrid(searchQuery: _searchQuery);
     }
   }
 
   void _navigateTo(String view) {
-    setState(() => _currentView = view);
+    setState(() { _currentView = view; _searchQuery = ''; _searchController.clear(); _searchOpen = false; });
     Navigator.pop(context);
   }
 
-  void _showSearch(BuildContext context) {
-    showSearch(context: context, delegate: _FluentSearchDelegate(ref));
-  }
-
   Widget _buildDrawer(ThemeData theme) {
-    return AcrylicContainer(
-      borderRadius: BorderRadius.zero, blurSigma: 40,
+    return AcrylicContainer(borderRadius: BorderRadius.zero, blurSigma: 40,
       child: Drawer(backgroundColor: Colors.transparent, elevation: 0,
         child: SafeArea(child: ListView(padding: EdgeInsets.zero, children: [
           Padding(padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
@@ -80,8 +93,7 @@ class _FluentLibraryScreenState extends ConsumerState<FluentLibraryScreen> {
           const Divider(indent: 16, endIndent: 16),
           _drawerItem(Icons.refresh, '重新扫描', 'rescan'),
           _drawerItem(Icons.settings_outlined, '设置', 'settings'),
-        ]))),
-    );
+        ]))));
   }
 
   Widget _drawerItem(IconData icon, String label, String view) {
@@ -96,35 +108,38 @@ class _FluentLibraryScreenState extends ConsumerState<FluentLibraryScreen> {
       onTap: () {
         if (view == 'rescan') {
           Navigator.pop(context);
-          // Trigger rescan via provider
           ref.read(scanningProvider.notifier).state = true;
           MusicScanner.scanLibrary().then((albums) {
             ref.read(albumsProvider.notifier).state = albums;
             ref.read(scanningProvider.notifier).state = false;
           });
-        } else {
-          _navigateTo(view);
-        }
+        } else { _navigateTo(view); }
       },
     );
   }
 }
 
 class _FluentAlbumsGrid extends ConsumerWidget {
-  const _FluentAlbumsGrid();
+  final String searchQuery;
+  const _FluentAlbumsGrid({this.searchQuery = ''});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final albums = ref.watch(albumsProvider);
     final playback = ref.watch(playbackStateProvider);
     final theme = Theme.of(context);
-    if (albums.isEmpty) return Center(child: Text('暂无专辑', style: theme.textTheme.bodyLarge));
+    final filtered = searchQuery.isEmpty ? albums : albums.where((a) =>
+      a.title.toLowerCase().contains(searchQuery.toLowerCase()) ||
+      a.artist.toLowerCase().contains(searchQuery.toLowerCase())).toList();
+
+    if (filtered.isEmpty) return Center(child: Text(searchQuery.isEmpty ? '暂无专辑' : '未找到匹配的专辑', style: theme.textTheme.bodyLarge));
     return GridView.builder(padding: const EdgeInsets.all(12),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: MediaQuery.sizeOf(context).width > 600 ? 4 : 2,
         childAspectRatio: 0.75, crossAxisSpacing: 12, mainAxisSpacing: 12),
-      itemCount: albums.length,
+      itemCount: filtered.length,
       itemBuilder: (_, i) {
-        final album = albums[i];
+        final album = filtered[i];
         final isCurrent = playback.currentTrack?.albumId == album.id;
         final artBytes = albumArtCache[album.id];
         return Card(clipBehavior: Clip.antiAlias, child: InkWell(
@@ -148,43 +163,49 @@ class _FluentAlbumsGrid extends ConsumerWidget {
 }
 
 class _FluentArtistsList extends ConsumerWidget {
-  const _FluentArtistsList();
+  final String searchQuery;
+  const _FluentArtistsList({this.searchQuery = ''});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final albums = ref.watch(albumsProvider);
     final theme = Theme.of(context);
     final artistMap = <String, List<dynamic>>{};
-    for (final a in albums) {
-      for (final t in a.tracks) artistMap.putIfAbsent(t.artist, () => []).add(t);
-    }
-    final sorted = artistMap.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    if (sorted.isEmpty) return Center(child: Text('暂无艺术家', style: theme.textTheme.bodyLarge));
+    for (final a in albums) { for (final t in a.tracks) artistMap.putIfAbsent(t.artist, () => []).add(t); }
+    var sorted = artistMap.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    if (searchQuery.isNotEmpty) sorted = sorted.where((n) => n.toLowerCase().contains(searchQuery.toLowerCase())).toList();
+    if (sorted.isEmpty) return Center(child: Text(searchQuery.isEmpty ? '暂无艺术家' : '未找到匹配的艺术家', style: theme.textTheme.bodyLarge));
     return ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 16),
       itemCount: sorted.length,
       itemBuilder: (_, i) {
-        final name = sorted[i];
-        final tracks = artistMap[name]!;
+        final name = sorted[i]; final tracks = artistMap[name]!;
         return ListTile(title: Text(name, style: theme.textTheme.titleMedium),
           subtitle: Text('${tracks.length} 首曲目', style: theme.textTheme.bodyMedium),
-          onTap: () => Navigator.push(context, MaterialPageRoute(
-            builder: (_) => ArtistDetailScreen(artist: name, tracks: tracks))));
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ArtistDetailScreen(artist: name, tracks: tracks))));
       });
   }
 }
 
 class _FluentSongsList extends ConsumerWidget {
-  const _FluentSongsList();
+  final String searchQuery;
+  const _FluentSongsList({this.searchQuery = ''});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final albums = ref.watch(albumsProvider);
     final playback = ref.watch(playbackStateProvider);
     final theme = Theme.of(context);
     final allTracks = albums.expand((a) => a.sortedTracks).toList();
-    if (allTracks.isEmpty) return Center(child: Text('暂无歌曲', style: theme.textTheme.bodyLarge));
+    final filtered = searchQuery.isEmpty ? allTracks : allTracks.where((t) =>
+      t.title.toLowerCase().contains(searchQuery.toLowerCase()) ||
+      t.artist.toLowerCase().contains(searchQuery.toLowerCase()) ||
+      t.album.toLowerCase().contains(searchQuery.toLowerCase())).toList();
+
+    if (filtered.isEmpty) return Center(child: Text(searchQuery.isEmpty ? '暂无歌曲' : '未找到匹配的歌曲', style: theme.textTheme.bodyLarge));
     return ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 8),
-      itemCount: allTracks.length,
+      itemCount: filtered.length,
       itemBuilder: (_, i) {
-        final t = allTracks[i];
+        final t = filtered[i];
         final isCurrent = playback.currentTrack?.id == t.id;
         return ListTile(
           title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -196,43 +217,6 @@ class _FluentSongsList extends ConsumerWidget {
           ]),
           onTap: () => ref.read(playbackStateProvider.notifier).playTrack(t, contextQueue: allTracks),
           onLongPress: () => showTrackInfoDialog(context, t));
-      });
-  }
-}
-
-class _FluentSearchDelegate extends SearchDelegate {
-  final WidgetRef ref;
-  _FluentSearchDelegate(this.ref);
-
-  @override
-  List<Widget> buildActions(BuildContext context) => [IconButton(icon: const Icon(Icons.clear), onPressed: () => query = '')];
-  @override
-  Widget buildLeading(BuildContext context) => IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => close(context, null));
-  @override
-  Widget buildResults(BuildContext context) => _buildSuggestions(context);
-  @override
-  Widget buildSuggestions(BuildContext context) => _buildSuggestions(context);
-
-  Widget _buildSuggestions(BuildContext context) {
-    final albums = ref.read(albumsProvider);
-    final q = query.toLowerCase();
-    final matches = <dynamic>[];
-    for (final a in albums) {
-      for (final t in a.tracks) {
-        if (t.title.toLowerCase().contains(q) || t.artist.toLowerCase().contains(q)) matches.add(t);
-      }
-    }
-    final theme = Theme.of(context);
-    if (matches.isEmpty) return Center(child: Text('未找到结果', style: theme.textTheme.bodyLarge));
-    return ListView.builder(itemCount: matches.length,
-      itemBuilder: (_, i) {
-        final t = matches[i] as dynamic;
-        return ListTile(title: Text(t.title), subtitle: Text(t.artist),
-          onTap: () {
-            final all = albums.expand((a) => a.tracks).toList();
-            ref.read(playbackStateProvider.notifier).playTrack(t, contextQueue: all);
-            close(context, null);
-          });
       });
   }
 }
