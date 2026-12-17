@@ -5,8 +5,8 @@ import '../../../features/library/library_screen.dart';
 import '../../../core/audio/audio_engine.dart';
 import '../../../core/models/album.dart';
 import '../fluent_theme.dart';
-import '../../settings/settings_screen.dart';
-import '../../player/now_playing_screen.dart';
+import '../../../features/settings/settings_screen.dart';
+import '../../../features/player/now_playing_screen.dart';
 
 /// W10M Groove Music: hamburger menu only, no bottom nav bar
 class FluentLibraryScreen extends ConsumerStatefulWidget {

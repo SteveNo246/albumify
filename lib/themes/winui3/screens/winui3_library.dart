@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../features/library/library_screen.dart';
 import '../../../core/audio/audio_engine.dart';
 import '../../../core/models/album.dart';
-import '../../player/now_playing_screen.dart';
-import '../../settings/settings_screen.dart';
+import '../../../features/player/now_playing_screen.dart';
+import '../../../features/settings/settings_screen.dart';
 
 /// Win11 Media Player mobile: NavigationView sidebar, no bottom nav bar
 class WinUI3LibraryScreen extends ConsumerStatefulWidget {

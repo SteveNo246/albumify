@@ -5,7 +5,7 @@ import 'package:just_audio/just_audio.dart';
 import '../../../features/library/library_screen.dart';
 import '../../../core/audio/audio_engine.dart';
 import '../../../core/models/album.dart';
-import '../../settings/settings_screen.dart';
+import '../../../features/settings/settings_screen.dart';
 
 /// WP8 Xbox Music: Pivot tabs (专辑/艺术家/歌曲) + Now Playing + Settings
 /// No bottom navigation bar — Pivot IS the navigation

@@ -5,6 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../core/audio/audio_engine.dart';
 import '../../core/audio/metadata_parser.dart';
 import '../../core/models/album.dart';
+import '../../core/models/track.dart';
 
 final albumsProvider = StateProvider<List<Album>>((ref) => []);
 final scanningProvider = StateProvider<bool>((ref) => false);
