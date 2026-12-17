@@ -30,7 +30,6 @@ class _WinUI3LibraryScreenState extends ConsumerState<WinUI3LibraryScreen> {
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             width: _sidebarOpen ? 200 : 48,
-            color: theme.colorScheme.surface,
             clipBehavior: Clip.hardEdge,
             decoration: BoxDecoration(color: theme.colorScheme.surface),
             child: Stack(children: [
@@ -104,7 +103,7 @@ class _WinUI3LibraryScreenState extends ConsumerState<WinUI3LibraryScreen> {
       case 'albums': return const _WinAlbumsView();
       case 'artists': return const _WinArtistsView();
       case 'songs': return const _WinSongsView();
-      case 'nowplaying': return const NowPlayingScreen();
+      case 'nowplaying': return const NowPlayingScreen(embedded: true);
       case 'settings': return const SettingsScreen();
       default: return const _WinAlbumsView();
     }

@@ -51,7 +51,7 @@ class _FluentLibraryScreenState extends ConsumerState<FluentLibraryScreen> {
       case 'albums': return const _FluentAlbumsGrid();
       case 'artists': return const _FluentArtistsList();
       case 'songs': return const _FluentSongsList();
-      case 'nowplaying': return const NowPlayingScreen();
+      case 'nowplaying': return const NowPlayingScreen(embedded: true);
       case 'settings': return const SettingsScreen();
       default: return const _FluentAlbumsGrid();
     }

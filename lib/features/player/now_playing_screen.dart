@@ -7,7 +7,8 @@ import '../../core/audio/metadata_parser.dart';
 import '../library/library_screen.dart';
 
 class NowPlayingScreen extends ConsumerStatefulWidget {
-  const NowPlayingScreen({super.key});
+  final bool embedded;
+  const NowPlayingScreen({super.key, this.embedded = false});
   @override
   ConsumerState<NowPlayingScreen> createState() => _NowPlayingScreenState();
 }
@@ -38,7 +39,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
 
     if (state.currentTrack == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('正在播放')),
+        appBar: widget.embedded ? null : AppBar(title: const Text('正在播放')),
         body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.music_note_outlined, size: 80, color: theme.colorScheme.onSurface.withOpacity(0.2)),
           const SizedBox(height: 16),
@@ -52,7 +53,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final track = state.currentTrack!;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('正在播放')),
+      appBar: widget.embedded ? null : AppBar(title: const Text('正在播放')),
       body: SafeArea(
         child: LayoutBuilder(builder: (context, constraints) {
           final availableWidth = constraints.maxWidth;
