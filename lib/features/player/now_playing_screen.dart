@@ -96,23 +96,23 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                     Text(_fmt(state.duration), style: theme.textTheme.labelSmall),
                   ]),
                   const SizedBox(height: 12),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     IconButton(icon: Icon(
                       state.loopMode == LoopMode.one ? Icons.repeat_one : state.loopMode == LoopMode.all ? Icons.repeat : Icons.repeat_outlined,
                       color: state.loopMode != LoopMode.off ? theme.colorScheme.primary : null), onPressed: controller.cycleLoopMode),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                     IconButton(icon: const Icon(Icons.skip_previous, size: 32), onPressed: controller.previous),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                     IconButton.filled(
                       icon: Icon(state.isPlaying ? Icons.pause : Icons.play_arrow, size: 32),
                       onPressed: controller.togglePlayPause,
-                      style: IconButton.styleFrom(padding: const EdgeInsets.all(16))),
-                    const SizedBox(width: 8),
+                      style: IconButton.styleFrom(padding: const EdgeInsets.all(12))),
+                    const SizedBox(width: 4),
                     IconButton(icon: const Icon(Icons.skip_next, size: 32), onPressed: controller.next),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                     IconButton(icon: Icon(Icons.shuffle,
                       color: state.shuffleModeEnabled ? theme.colorScheme.primary : null), onPressed: controller.toggleShuffle),
-                  ]),
+                  ])),
                   const SizedBox(height: 12),
                   if (state.queue.isNotEmpty)
                     Text('${state.currentIndex + 1} / ${state.queue.length}', style: theme.textTheme.labelSmall),

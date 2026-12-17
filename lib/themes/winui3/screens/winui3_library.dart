@@ -43,13 +43,15 @@ class _WinUI3LibraryScreenState extends ConsumerState<WinUI3LibraryScreen> {
               // Nav items below toggle
               Padding(padding: const EdgeInsets.only(top: 52),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (_sidebarOpen) ...[
-                    Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                      child: TextField(decoration: InputDecoration(hintText: '搜索', prefixIcon: const Icon(Icons.search, size: 18), isDense: true),
-                        onChanged: (_) {})),
-                    const SizedBox(height: 4),
-                  ],
-                  _navItem(Icons.home_outlined, '首页', 'home'),
+                  // Search replaces home position — icon when collapsed, field when expanded
+                  if (_sidebarOpen)
+                    Padding(padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
+                      child: SizedBox(height: 40,
+                        child: TextField(decoration: InputDecoration(hintText: '搜索', prefixIcon: const Icon(Icons.search, size: 18), isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
+                          onChanged: (_) {})))
+                  else
+                    _navItem(Icons.search, '搜索', 'search'),
                   _navItem(Icons.library_music_outlined, '专辑', 'albums'),
                   _navItem(Icons.person_outline, '艺术家', 'artists'),
                   _navItem(Icons.music_note_outlined, '歌曲', 'songs'),
