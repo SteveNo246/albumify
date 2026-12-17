@@ -16,19 +16,9 @@ class FluentLibraryScreen extends ConsumerWidget {
     final playback = ref.watch(playbackStateProvider);
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('专辑'),
-        actions: [
-          IconButton(icon: const Icon(Icons.search), onPressed: () {
-            // Search handled by parent shell
-          }),
-        ],
-      ),
-      drawer: _FluentDrawer(),
-      body: albums.isEmpty
-          ? Center(child: Text('暂无专辑', style: theme.textTheme.bodyLarge))
-          : GridView.builder(
+    return albums.isEmpty
+        ? Center(child: Text('暂无专辑', style: theme.textTheme.bodyLarge))
+        : GridView.builder(
               padding: const EdgeInsets.all(12),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: MediaQuery.sizeOf(context).width > 900 ? 5
@@ -48,7 +38,6 @@ class FluentLibraryScreen extends ConsumerWidget {
                 );
               },
             ),
-    );
   }
 }
 
