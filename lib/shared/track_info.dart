@@ -31,15 +31,15 @@ Widget _row(String label, String value) {
 /// Shows all tracks by a given artist
 class ArtistDetailScreen extends StatelessWidget {
   final String artist;
-  final List<Track> tracks;
+  final List tracks;
 
   const ArtistDetailScreen({super.key, required this.artist, required this.tracks});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sorted = List<Track>.from(tracks)
-      ..sort((a, b) => a.album.toLowerCase().compareTo(b.album.toLowerCase()));
+    final sorted = List.from(tracks)
+      ..sort((a, b) => (a as Track).album.toLowerCase().compareTo((b as Track).album.toLowerCase()));
 
     return Scaffold(
       appBar: AppBar(title: Text(artist)),

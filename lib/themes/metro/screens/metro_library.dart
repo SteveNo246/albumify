@@ -125,7 +125,7 @@ class _MetroArtistsTab extends ConsumerWidget {
       itemCount: sorted.length,
       itemBuilder: (_, i) {
         final name = sorted[i];
-        final tracks = artistMap[name]!.cast<dynamic>();
+        final tracks = artistMap[name]!;
         return ListTile(contentPadding: EdgeInsets.zero,
           title: Text(name, style: theme.textTheme.titleLarge),
           subtitle: Text('${tracks.length} 首曲目', style: theme.textTheme.bodyMedium),

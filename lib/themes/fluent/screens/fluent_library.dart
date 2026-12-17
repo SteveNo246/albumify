@@ -163,7 +163,7 @@ class _FluentArtistsList extends ConsumerWidget {
       itemCount: sorted.length,
       itemBuilder: (_, i) {
         final name = sorted[i];
-        final tracks = artistMap[name]!.cast<dynamic>();
+        final tracks = artistMap[name]!;
         return ListTile(title: Text(name, style: theme.textTheme.titleMedium),
           subtitle: Text('${tracks.length} 首曲目', style: theme.textTheme.bodyMedium),
           onTap: () => Navigator.push(context, MaterialPageRoute(
