@@ -1,16 +1,42 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../core/audio/audio_engine.dart';
+import '../../core/audio/metadata_parser.dart';
+import '../library/library_screen.dart';
 
-class NowPlayingScreen extends ConsumerWidget {
+class NowPlayingScreen extends ConsumerStatefulWidget {
   const NowPlayingScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NowPlayingScreen> createState() => _NowPlayingScreenState();
+}
+
+class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
+  Uint8List? _currentArt;
+  String? _currentAlbumId;
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(playbackStateProvider);
     final theme = Theme.of(context);
     final controller = ref.read(playbackStateProvider.notifier);
+
+    // Update artwork when track changes
+    final albumId = state.currentTrack?.albumId;
+    if (albumId != null && albumId != _currentAlbumId) {
+      _currentAlbumId = albumId;
+      _currentArt = albumArtCache[albumId];
+      if (_currentArt == null) {
+        MusicScanner.getAlbumArtByFirstSong(albumId).then((art) {
+          if (art != null && art.isNotEmpty) {
+            albumArtCache[albumId] = art;
+            if (mounted) setState(() => _currentArt = art);
+          }
+        });
+      }
+    }
 
     if (state.currentTrack == null) {
       return Scaffold(
@@ -50,8 +76,12 @@ class NowPlayingScreen extends ConsumerWidget {
                   boxShadow: [BoxShadow(
                     color: Colors.black.withOpacity(0.1), blurRadius: 20, offset: const Offset(0, 8))],
                 ),
-                child: Icon(Icons.album_outlined, size: 80,
-                  color: theme.colorScheme.onSurface.withOpacity(0.15)),
+                child: _currentArt != null && _currentArt!.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.memory(_currentArt!, fit: BoxFit.cover))
+                    : Icon(Icons.album_outlined, size: 80,
+                        color: theme.colorScheme.onSurface.withOpacity(0.15)),
               ),
               const Spacer(flex: 1),
               Text(track.title, style: theme.textTheme.headlineMedium,

@@ -1,6 +1,6 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:on_audio_query/on_audio_query.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../core/audio/audio_engine.dart';
 import '../../core/audio/metadata_parser.dart';
@@ -8,6 +8,9 @@ import '../../core/models/album.dart';
 
 final albumsProvider = StateProvider<List<Album>>((ref) => []);
 final scanningProvider = StateProvider<bool>((ref) => false);
+
+// Cache album artwork by album key
+final albumArtCache = <String, Uint8List?>{};
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -38,12 +41,25 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   Future<void> _scanLibrary() async {
     ref.read(scanningProvider.notifier).state = true;
     try {
+      albumArtCache.clear();
       final albums = await MusicScanner.scanLibrary();
       ref.read(albumsProvider.notifier).state = albums;
+      // Preload artwork for visible albums (first 20)
+      _preloadArt(albums.take(20).toList());
     } catch (e) {
       debugPrint('扫描失败: $e');
     }
     ref.read(scanningProvider.notifier).state = false;
+  }
+
+  Future<void> _preloadArt(List<Album> albums) async {
+    for (final album in albums) {
+      if (!albumArtCache.containsKey(album.id)) {
+        final art = await MusicScanner.getAlbumArtByFirstSong(album.id);
+        albumArtCache[album.id] = art;
+      }
+    }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -81,9 +97,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               Text('需要存储权限才能读取音乐', style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: () async {
-                  await openAppSettings();
-                },
+                onPressed: () async => await openAppSettings(),
                 icon: const Icon(Icons.settings),
                 label: const Text('打开设置授权'),
               ),
@@ -152,6 +166,8 @@ class _AlbumCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final artBytes = albumArtCache[album.id];
+
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -163,10 +179,12 @@ class _AlbumCard extends StatelessWidget {
               child: Container(
                 width: double.infinity,
                 color: theme.colorScheme.surface,
-                child: Center(
-                  child: Icon(Icons.album_outlined, size: 48,
-                    color: theme.colorScheme.onSurface.withOpacity(0.2)),
-                ),
+                child: artBytes != null && artBytes.isNotEmpty
+                    ? Image.memory(artBytes, fit: BoxFit.cover)
+                    : Center(
+                        child: Icon(Icons.album_outlined, size: 48,
+                          color: theme.colorScheme.onSurface.withOpacity(0.2)),
+                      ),
               ),
             ),
             Padding(
@@ -197,18 +215,39 @@ class _AlbumCard extends StatelessWidget {
   }
 }
 
-class AlbumDetailScreen extends ConsumerWidget {
+class AlbumDetailScreen extends ConsumerStatefulWidget {
   final Album album;
   const AlbumDetailScreen({super.key, required this.album});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AlbumDetailScreen> createState() => _AlbumDetailScreenState();
+}
+
+class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
+  Uint8List? _artBytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _artBytes = albumArtCache[widget.album.id];
+    if (_artBytes == null) {
+      MusicScanner.getAlbumArtByFirstSong(widget.album.id).then((art) {
+        if (art != null && art.isNotEmpty) {
+          albumArtCache[widget.album.id] = art;
+          if (mounted) setState(() => _artBytes = art);
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sortedTracks = album.sortedTracks;
+    final sortedTracks = widget.album.sortedTracks;
     final playback = ref.watch(playbackStateProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(album.title)),
+      appBar: AppBar(title: Text(widget.album.title)),
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
@@ -222,22 +261,26 @@ class AlbumDetailScreen extends ConsumerWidget {
                       color: theme.colorScheme.surface,
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Icon(Icons.album_outlined, size: 48,
-                      color: theme.colorScheme.onSurface.withOpacity(0.2)),
+                    child: _artBytes != null && _artBytes!.isNotEmpty
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: Image.memory(_artBytes!, fit: BoxFit.cover))
+                        : Icon(Icons.album_outlined, size: 48,
+                            color: theme.colorScheme.onSurface.withOpacity(0.2)),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(album.title, style: theme.textTheme.headlineMedium),
+                        Text(widget.album.title, style: theme.textTheme.headlineMedium),
                         const SizedBox(height: 4),
-                        Text(album.artist, style: theme.textTheme.titleMedium),
+                        Text(widget.album.artist, style: theme.textTheme.titleMedium),
                         const SizedBox(height: 8),
                         Text('${sortedTracks.length} 首曲目', style: theme.textTheme.bodyMedium),
                         const SizedBox(height: 12),
                         FilledButton.icon(
-                          onPressed: () => ref.read(playbackStateProvider.notifier).playAlbum(album),
+                          onPressed: () => ref.read(playbackStateProvider.notifier).playAlbum(widget.album),
                           icon: const Icon(Icons.play_arrow),
                           label: const Text('播放专辑'),
                         ),

@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:on_audio_query/on_audio_query.dart';
 import '../models/track.dart';
 import '../models/album.dart';
@@ -19,10 +20,13 @@ class MusicScanner {
 
     if (songs.isEmpty) return [];
 
-    final albumMap = <int, List<SongModel>>{};
+    // Group by album name + artist (case-insensitive) for correct merging
+    final albumMap = <String, List<SongModel>>{};
     for (final song in songs) {
-      final albumId = song.albumId ?? 0;
-      albumMap.putIfAbsent(albumId, () => []).add(song);
+      final albumName = (song.album ?? '未知专辑').toLowerCase().trim();
+      final artistName = (song.artist ?? '未知艺术家').toLowerCase().trim();
+      final key = '$albumName||$artistName';
+      albumMap.putIfAbsent(key, () => []).add(song);
     }
 
     final albums = <Album>[];
@@ -35,21 +39,20 @@ class MusicScanner {
             title: s.title,
             artist: s.artist ?? '未知艺术家',
             album: s.album ?? '未知专辑',
-            albumId: (s.albumId ?? 0).toString(),
+            albumId: entry.key,
             trackNumber: s.track ?? 0,
-            discNumber: (s.getMap['disc_number'] as int?) ?? 1,
+            discNumber: _getIntFromMap(s, 'disc_number') ?? 1,
             duration: Duration(milliseconds: s.duration ?? 0),
             filePath: s.data,
-            albumArtPath: null,
-            year: (s.getMap['year'] as int?) ?? 0,
+            year: _getIntFromMap(s, 'year') ?? 0,
             genre: s.genre,
           )).toList();
 
       albums.add(Album(
-        id: entry.key.toString(),
+        id: entry.key,
         title: first.album ?? '未知专辑',
         artist: first.artist ?? '未知艺术家',
-        year: (first.getMap['year'] as int?) ?? 0,
+        year: _getIntFromMap(first, 'year') ?? 0,
         trackCount: tracks.length,
         tracks: tracks,
       ));
@@ -59,12 +62,42 @@ class MusicScanner {
     return albums;
   }
 
-  static Future<List<int>> getAlbumArt(int albumId) async {
+  static int? _getIntFromMap(SongModel song, String key) {
     try {
-      final art = await _audioQuery.queryArtwork(albumId, ArtworkType.AUDIO);
-      return art ?? [];
+      final val = song.getMap[key];
+      if (val is int) return val;
+      if (val is String) return int.tryParse(val);
+    } catch (_) {}
+    return null;
+  }
+
+  /// Get album artwork bytes for a given song ID.
+  /// on_audio_query requires songId (not albumId) for ArtworkType.AUDIO.
+  static Future<Uint8List?> getSongArt(int songId) async {
+    try {
+      return await _audioQuery.queryArtwork(songId, ArtworkType.AUDIO);
     } catch (_) {
-      return [];
+      return null;
     }
+  }
+
+  /// Get album artwork using the first song's ID from an album.
+  static Future<Uint8List?> getAlbumArtByFirstSong(String albumKey) async {
+    try {
+      final songs = await _audioQuery.querySongs(
+        sortType: SongSortType.ALBUM,
+        orderType: OrderType.ASC_OR_SMALLER,
+        uriType: UriType.EXTERNAL,
+        ignoreCase: true,
+      );
+      for (final s in songs) {
+        final name = (s.album ?? '').toLowerCase().trim();
+        final artist = (s.artist ?? '').toLowerCase().trim();
+        if ('$name||$artist' == albumKey) {
+          return await getSongArt(s.id);
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 }
