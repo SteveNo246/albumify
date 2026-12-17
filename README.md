@@ -1,5 +1,7 @@
 # Album Player
 
+**[中文文档](README.zh-CN.md)**
+
 A cross-platform album music player with three Microsoft design system themes: **Metro Modern UI**, **Fluent Design System**, and **WinUI 3**.
 
 ## Features
@@ -43,42 +45,45 @@ APK output: `build/app/outputs/flutter-apk/app-debug.apk`
 
 ```
 lib/
-├── main.dart                          # Entry point
-├── app/app.dart                       # MaterialApp + navigation shell
+├── main.dart                              # Entry point
+├── app/app.dart                           # MaterialApp + theme-aware routing
 ├── core/
 │   ├── audio/
-│   │   ├── audio_engine.dart          # Playback controller (just_audio)
-│   │   └── metadata_parser.dart       # File scanning + tag parsing
-│   ├── models/
-│   │   ├── album.dart                 # Album model with sortedTracks
-│   │   └── track.dart                 # Track model
-│   └── db/                            # Local database (drift, future)
+│   │   ├── audio_engine.dart              # Playback controller (just_audio)
+│   │   └── metadata_parser.dart           # MediaStore scanning + artwork
+│   └── models/
+│       ├── album.dart                     # Album model with sortedTracks
+│       └── track.dart                     # Track model
 ├── features/
-│   ├── library/library_screen.dart    # Album grid + detail view
-│   ├── player/now_playing_screen.dart # Full playback UI
-│   ├── search/search_screen.dart      # Search across library
-│   └── settings/settings_screen.dart  # Theme switcher + about
+│   ├── library/library_screen.dart        # Shared album detail + track list
+│   ├── player/now_playing_screen.dart     # Shared now playing UI
+│   ├── search/search_screen.dart          # Search page
+│   └── settings/settings_screen.dart      # Settings + theme switcher
 ├── themes/
-│   ├── theme_provider.dart            # Theme state + persistence
-│   ├── theme_mode_enum.dart           # AppThemeMode enum
-│   ├── metro/metro_theme.dart         # Metro Modern UI theme
-│   ├── fluent/fluent_theme.dart       # Fluent Design + Acrylic widget
-│   └── winui3/winui3_theme.dart       # WinUI 3 theme
-└── shared/                            # Shared widgets
+│   ├── theme_provider.dart                # Theme state + persistence
+│   ├── theme_mode_enum.dart               # AppThemeMode enum
+│   ├── metro/
+│   │   ├── metro_theme.dart               # Metro theme data
+│   │   └── screens/                       # WP8-style dedicated screens
+│   ├── fluent/
+│   │   ├── fluent_theme.dart              # Fluent theme + AcrylicContainer
+│   │   └── screens/                       # W10M-style dedicated screens
+│   └── winui3/
+│       ├── winui3_theme.dart              # WinUI3 theme data
+│       └── screens/                       # Win11-style dedicated screens
+└── shared/                                # Shared widgets
 ```
 
 ## Three Design Systems
 
-### Metro Modern UI
-Content-first typography with bold color accents, flat tiles, and Pivot-style navigation. Inspired by Windows Phone / Windows 8 design language.
+### Metro Modern UI (Windows Phone 8)
+Pivot horizontal swipe tabs (Albums / Artists / Songs / Playlists). Full-screen black Now Playing with album art taking 70% of screen. Zero border-radius, Segoe WP Light large typography, flat line icons.
 
-### Fluent Design System
-Depth and material effects with acrylic blur backgrounds, reveal highlights, and layered surfaces. The modern Windows 10/11 aesthetic.
+### Fluent Design System (Windows 10 Mobile)
+Hamburger menu DrawerLayout with swipe-from-left gesture. Acrylic translucent backgrounds, 8px rounded corners, Reveal Highlight effects, depth shadows.
 
-### WinUI 3
-Modern Windows consistency with rounded cards, NavigationView patterns, and Segoe UI Variable typography. The latest Windows app design standard.
-
-Switch between them anytime in **Settings → Appearance**.
+### WinUI 3 (Windows 11)
+NavigationView left sidebar (expanded on wide screens, collapsed to bottom nav on narrow). Grid/list dual-view toggle. Mica base color, 4px rounded cards, thin borders, Segoe UI Variable compact typography.
 
 ## Architecture Decisions
 
@@ -96,12 +101,11 @@ This project is **original work**, built from scratch without forking any existi
 
 Third-party dependencies used (all permissively licensed):
 - `just_audio` — MIT
-- `audio_service` — MIT
-- `audio_session` — MIT
+- `audio_service` / `audio_session` — MIT
+- `on_audio_query` — MIT
 - `flutter_riverpod` — MIT
-- `shared_preferences` — BSD
-- `path_provider` — BSD
-- `path` — BSD
+- `permission_handler` — MIT
+- `shared_preferences` / `path_provider` / `path` — BSD
 
 ## License
 
