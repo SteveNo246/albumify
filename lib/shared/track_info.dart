@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../models/track.dart';
+import '../core/models/track.dart';
 
 void showTrackInfoDialog(BuildContext context, Track track) {
   final fmt = (Duration d) => '${d.inMinutes}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
