@@ -26,24 +26,29 @@ class _WinUI3LibraryScreenState extends ConsumerState<WinUI3LibraryScreen> {
     return Scaffold(
       body: SafeArea(
         child: Row(children: [
-          // Collapsible sidebar
+          // Collapsible sidebar with clip to prevent overflow during animation
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             width: _sidebarOpen ? 200 : 48,
             color: theme.colorScheme.surface,
+            clipBehavior: Clip.hardEdge,
+            decoration: BoxDecoration(color: theme.colorScheme.surface),
             child: Stack(children: [
-              // Toggle button pinned to top-right
-              Positioned(top: 4, right: 0, child: IconButton(
-                icon: Icon(_sidebarOpen ? Icons.menu_open : Icons.menu, size: 20),
-                onPressed: () => setState(() => _sidebarOpen = !_sidebarOpen))),
+              // Toggle button aligned with nav items
+              Positioned(top: 8, left: 4, child: SizedBox(
+                width: 40, height: 40,
+                child: IconButton(
+                  icon: Icon(_sidebarOpen ? Icons.menu_open : Icons.menu, size: 20),
+                  padding: EdgeInsets.zero,
+                  onPressed: () => setState(() => _sidebarOpen = !_sidebarOpen)))),
               // Nav items below toggle
-              Padding(padding: EdgeInsets.only(top: 48),
-                child: Column(children: [
+              Padding(padding: const EdgeInsets.only(top: 52),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (_sidebarOpen) ...[
-                    Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                       child: TextField(decoration: InputDecoration(hintText: '搜索', prefixIcon: const Icon(Icons.search, size: 18), isDense: true),
                         onChanged: (_) {})),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                   ],
                   _navItem(Icons.home_outlined, '首页', 'home'),
                   _navItem(Icons.library_music_outlined, '专辑', 'albums'),
@@ -81,13 +86,16 @@ class _WinUI3LibraryScreenState extends ConsumerState<WinUI3LibraryScreen> {
             setState(() => _currentView = view);
           }
         }, borderRadius: BorderRadius.circular(4),
-          child: Padding(padding: EdgeInsets.symmetric(horizontal: _sidebarOpen ? 12 : 8, vertical: 10),
+          child: SizedBox(height: 40,
             child: Row(children: [
-              Icon(icon, size: 18, color: selected ? theme.colorScheme.primary : null),
-              if (_sidebarOpen) ...[const SizedBox(width: 12),
-                Text(label, style: TextStyle(fontSize: 13, fontFamily: 'SegoeUI',
+              const SizedBox(width: 8),
+              Icon(icon, size: 20, color: selected ? theme.colorScheme.primary : null),
+              if (_sidebarOpen) ...[
+                const SizedBox(width: 12),
+                Flexible(child: Text(label, overflow: TextOverflow.clip, style: TextStyle(fontSize: 13, fontFamily: 'SegoeUI',
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? theme.colorScheme.primary : null))],
+                  color: selected ? theme.colorScheme.primary : null))),
+              ],
             ])))));
   }
 
