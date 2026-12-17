@@ -6,6 +6,7 @@ import '../../../features/library/library_screen.dart';
 import '../../../core/audio/audio_engine.dart';
 import '../../../core/models/album.dart';
 import '../../../features/settings/settings_screen.dart';
+import '../../../shared/track_info.dart';
 
 /// WP8 Xbox Music: Pivot tabs (专辑/艺术家/歌曲) + Now Playing + Settings
 /// No bottom navigation bar — Pivot IS the navigation
@@ -37,7 +38,7 @@ class _MetroLibraryScreenState extends ConsumerState<MetroLibraryScreen>
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('音乐+视频'),
+        title: const Text('Albumify'),
         actions: [
           IconButton(icon: const Icon(Icons.play_circle_outline), tooltip: '正在播放',
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MetroNowPlayingScreen()))),
@@ -112,14 +113,25 @@ class _MetroArtistsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final albums = ref.watch(albumsProvider);
     final theme = Theme.of(context);
-    final artists = <String>{};
-    for (final a in albums) artists.add(a.artist);
-    final sorted = artists.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final artistMap = <String, List<dynamic>>{};
+    for (final a in albums) {
+      for (final t in a.tracks) {
+        artistMap.putIfAbsent(t.artist, () => []).add(t);
+      }
+    }
+    final sorted = artistMap.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     if (sorted.isEmpty) return Center(child: Text('暂无艺术家', style: theme.textTheme.bodyLarge));
     return ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 16),
       itemCount: sorted.length,
-      itemBuilder: (_, i) => Padding(padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(sorted[i], style: theme.textTheme.titleLarge)));
+      itemBuilder: (_, i) {
+        final name = sorted[i];
+        final tracks = artistMap[name]!.cast<dynamic>();
+        return ListTile(contentPadding: EdgeInsets.zero,
+          title: Text(name, style: theme.textTheme.titleLarge),
+          subtitle: Text('${tracks.length} 首曲目', style: theme.textTheme.bodyMedium),
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => ArtistDetailScreen(artist: name, tracks: tracks))));
+      });
   }
 }
 
@@ -140,8 +152,12 @@ class _MetroSongsTab extends ConsumerWidget {
           title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: TextStyle(color: isCurrent ? theme.colorScheme.primary : null)),
           subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium),
-          trailing: isCurrent && playback.isPlaying ? Icon(Icons.equalizer, size: 18, color: theme.colorScheme.primary) : null,
-          onTap: () => ref.read(playbackStateProvider.notifier).playTrack(t, contextQueue: allTracks));
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(icon: const Icon(Icons.info_outline, size: 18), onPressed: () => showTrackInfoDialog(context, t)),
+            if (isCurrent && playback.isPlaying) Icon(Icons.equalizer, size: 18, color: theme.colorScheme.primary),
+          ]),
+          onTap: () => ref.read(playbackStateProvider.notifier).playTrack(t, contextQueue: allTracks),
+          onLongPress: () => showTrackInfoDialog(context, t));
       });
   }
 }

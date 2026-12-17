@@ -1,7 +1,7 @@
-name: album_player
-description: Album Music Player with Metro/Fluent/WinUI3 themes
+name: albumify
+description: Albumify - Album Music Player with Metro/Fluent/WinUI3 themes
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.5.0

@@ -6,6 +6,7 @@ import '../../../core/audio/audio_engine.dart';
 import '../../../core/models/album.dart';
 import '../fluent_theme.dart';
 import '../../../core/audio/metadata_parser.dart';
+import '../../../shared/track_info.dart';
 import '../../../features/settings/settings_screen.dart';
 import '../../../features/player/now_playing_screen.dart';
 
@@ -71,7 +72,7 @@ class _FluentLibraryScreenState extends ConsumerState<FluentLibraryScreen> {
       child: Drawer(backgroundColor: Colors.transparent, elevation: 0,
         child: SafeArea(child: ListView(padding: EdgeInsets.zero, children: [
           Padding(padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-            child: Text('Groove 音乐', style: theme.textTheme.headlineMedium)),
+            child: Text('Albumify', style: theme.textTheme.headlineMedium)),
           _drawerItem(Icons.album_outlined, '专辑', 'albums'),
           _drawerItem(Icons.person_outline, '艺术家', 'artists'),
           _drawerItem(Icons.music_note_outlined, '歌曲', 'songs'),
@@ -152,13 +153,22 @@ class _FluentArtistsList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final albums = ref.watch(albumsProvider);
     final theme = Theme.of(context);
-    final artists = <String>{};
-    for (final a in albums) artists.add(a.artist);
-    final sorted = artists.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final artistMap = <String, List<dynamic>>{};
+    for (final a in albums) {
+      for (final t in a.tracks) artistMap.putIfAbsent(t.artist, () => []).add(t);
+    }
+    final sorted = artistMap.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     if (sorted.isEmpty) return Center(child: Text('暂无艺术家', style: theme.textTheme.bodyLarge));
     return ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 16),
       itemCount: sorted.length,
-      itemBuilder: (_, i) => ListTile(title: Text(sorted[i], style: theme.textTheme.titleMedium)));
+      itemBuilder: (_, i) {
+        final name = sorted[i];
+        final tracks = artistMap[name]!.cast<dynamic>();
+        return ListTile(title: Text(name, style: theme.textTheme.titleMedium),
+          subtitle: Text('${tracks.length} 首曲目', style: theme.textTheme.bodyMedium),
+          onTap: () => Navigator.push(context, MaterialPageRoute(
+            builder: (_) => ArtistDetailScreen(artist: name, tracks: tracks))));
+      });
   }
 }
 
@@ -180,8 +190,12 @@ class _FluentSongsList extends ConsumerWidget {
           title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: TextStyle(color: isCurrent ? theme.colorScheme.primary : null)),
           subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium),
-          trailing: isCurrent && playback.isPlaying ? Icon(Icons.equalizer, color: theme.colorScheme.primary) : null,
-          onTap: () => ref.read(playbackStateProvider.notifier).playTrack(t, contextQueue: allTracks));
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(icon: const Icon(Icons.info_outline, size: 18), onPressed: () => showTrackInfoDialog(context, t)),
+            if (isCurrent && playback.isPlaying) Icon(Icons.equalizer, color: theme.colorScheme.primary),
+          ]),
+          onTap: () => ref.read(playbackStateProvider.notifier).playTrack(t, contextQueue: allTracks),
+          onLongPress: () => showTrackInfoDialog(context, t));
       });
   }
 }

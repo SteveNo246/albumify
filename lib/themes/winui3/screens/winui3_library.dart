@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../features/library/library_screen.dart';
 import '../../../core/audio/audio_engine.dart';
 import '../../../core/audio/metadata_parser.dart';
+import '../../../shared/track_info.dart';
 import '../../../core/models/album.dart';
 import '../../../features/player/now_playing_screen.dart';
 import '../../../features/settings/settings_screen.dart';
@@ -30,25 +31,30 @@ class _WinUI3LibraryScreenState extends ConsumerState<WinUI3LibraryScreen> {
             duration: const Duration(milliseconds: 200),
             width: _sidebarOpen ? 200 : 48,
             color: theme.colorScheme.surface,
-            child: Column(children: [
-              // Toggle button
-              IconButton(icon: Icon(_sidebarOpen ? Icons.menu_open : Icons.menu),
-                onPressed: () => setState(() => _sidebarOpen = !_sidebarOpen)),
-              if (_sidebarOpen) ...[
-                Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: TextField(decoration: InputDecoration(hintText: '搜索', prefixIcon: const Icon(Icons.search, size: 18), isDense: true),
-                    onChanged: (_) {})),
-                const SizedBox(height: 8),
-              ],
-              _navItem(Icons.home_outlined, '首页', 'home'),
-              _navItem(Icons.library_music_outlined, '专辑', 'albums'),
-              _navItem(Icons.person_outline, '艺术家', 'artists'),
-              _navItem(Icons.music_note_outlined, '歌曲', 'songs'),
-              _navItem(Icons.play_circle_outline, '正在播放', 'nowplaying'),
-              const Spacer(),
-              _navItem(Icons.refresh, '扫描', 'rescan'),
-              _navItem(Icons.settings_outlined, '设置', 'settings'),
-              const SizedBox(height: 8),
+            child: Stack(children: [
+              // Toggle button pinned to top-right
+              Positioned(top: 4, right: 0, child: IconButton(
+                icon: Icon(_sidebarOpen ? Icons.menu_open : Icons.menu, size: 20),
+                onPressed: () => setState(() => _sidebarOpen = !_sidebarOpen))),
+              // Nav items below toggle
+              Padding(padding: EdgeInsets.only(top: 48),
+                child: Column(children: [
+                  if (_sidebarOpen) ...[
+                    Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: TextField(decoration: InputDecoration(hintText: '搜索', prefixIcon: const Icon(Icons.search, size: 18), isDense: true),
+                        onChanged: (_) {})),
+                    const SizedBox(height: 8),
+                  ],
+                  _navItem(Icons.home_outlined, '首页', 'home'),
+                  _navItem(Icons.library_music_outlined, '专辑', 'albums'),
+                  _navItem(Icons.person_outline, '艺术家', 'artists'),
+                  _navItem(Icons.music_note_outlined, '歌曲', 'songs'),
+                  _navItem(Icons.play_circle_outline, '正在播放', 'nowplaying'),
+                  const Spacer(),
+                  _navItem(Icons.refresh, '扫描', 'rescan'),
+                  _navItem(Icons.settings_outlined, '设置', 'settings'),
+                  const SizedBox(height: 8),
+                ])),
             ]),
           ),
           // Main content
@@ -144,15 +150,24 @@ class _WinArtistsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final albums = ref.watch(albumsProvider);
     final theme = Theme.of(context);
-    final artists = <String>{};
-    for (final a in albums) artists.add(a.artist);
-    final sorted = artists.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final artistMap = <String, List<dynamic>>{};
+    for (final a in albums) {
+      for (final t in a.tracks) artistMap.putIfAbsent(t.artist, () => []).add(t);
+    }
+    final sorted = artistMap.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     return Column(children: [
       Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         child: Text('艺术家', style: theme.textTheme.headlineMedium)),
       Expanded(child: ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 12),
         itemCount: sorted.length,
-        itemBuilder: (_, i) => ListTile(title: Text(sorted[i], style: theme.textTheme.titleMedium)))),
+        itemBuilder: (_, i) {
+          final name = sorted[i];
+          final tracks = artistMap[name]!.cast<dynamic>();
+          return ListTile(title: Text(name, style: theme.textTheme.titleMedium),
+            subtitle: Text('${tracks.length} 首曲目', style: theme.textTheme.bodyMedium),
+            onTap: () => Navigator.push(context, MaterialPageRoute(
+              builder: (_) => ArtistDetailScreen(artist: name, tracks: tracks))));
+        })),
     ]);
   }
 }
@@ -177,8 +192,12 @@ class _WinSongsView extends ConsumerWidget {
             title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(color: isCurrent ? theme.colorScheme.primary : null)),
             subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium),
-            trailing: isCurrent && playback.isPlaying ? Icon(Icons.equalizer, color: theme.colorScheme.primary) : null,
-            onTap: () => ref.read(playbackStateProvider.notifier).playTrack(t, contextQueue: allTracks));
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(icon: const Icon(Icons.info_outline, size: 18), onPressed: () => showTrackInfoDialog(context, t)),
+              if (isCurrent && playback.isPlaying) Icon(Icons.equalizer, color: theme.colorScheme.primary),
+            ]),
+            onTap: () => ref.read(playbackStateProvider.notifier).playTrack(t, contextQueue: allTracks),
+            onLongPress: () => showTrackInfoDialog(context, t));
         })),
     ]);
   }

@@ -25,7 +25,7 @@ class SettingsScreen extends ConsumerWidget {
           Text('关于', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.5)),
           const SizedBox(height: 8),
           ListTile(leading: const Icon(Icons.info_outline),
-            title: const Text('专辑播放器'), subtitle: const Text('v1.1.0')),
+            title: const Text('Albumify'), subtitle: const Text('v1.2.0')),
           ListTile(leading: const Icon(Icons.code),
             title: const Text('开源项目'), subtitle: const Text('基于 Flutter 构建')),
         ],

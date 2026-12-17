@@ -17,7 +17,7 @@ class AlbumPlayerApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeProvider);
     return MaterialApp(
-      title: '专辑播放器',
+      title: 'Albumify',
       debugShowCheckedModeBanner: false,
       locale: const Locale('zh', 'CN'),
       theme: ThemeFactory.build(themeMode, Brightness.light),

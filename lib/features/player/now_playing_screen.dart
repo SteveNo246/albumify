@@ -8,7 +8,6 @@ import '../library/library_screen.dart';
 
 class NowPlayingScreen extends ConsumerStatefulWidget {
   const NowPlayingScreen({super.key});
-
   @override
   ConsumerState<NowPlayingScreen> createState() => _NowPlayingScreenState();
 }
@@ -23,7 +22,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final theme = Theme.of(context);
     final controller = ref.read(playbackStateProvider.notifier);
 
-    // Update artwork when track changes
     final albumId = state.currentTrack?.albumId;
     if (albumId != null && albumId != _currentAlbumId) {
       _currentAlbumId = albumId;
@@ -41,19 +39,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     if (state.currentTrack == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('正在播放')),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.music_note_outlined, size: 80,
-                color: theme.colorScheme.onSurface.withOpacity(0.2)),
-              const SizedBox(height: 16),
-              Text('暂无播放', style: theme.textTheme.titleLarge),
-              const SizedBox(height: 8),
-              Text('选择一张专辑开始收听', style: theme.textTheme.bodyMedium),
-            ],
-          ),
-        ),
+        body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.music_note_outlined, size: 80, color: theme.colorScheme.onSurface.withOpacity(0.2)),
+          const SizedBox(height: 16),
+          Text('暂无播放', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text('选择一张专辑开始收听', style: theme.textTheme.bodyMedium),
+        ])),
       );
     }
 
@@ -62,86 +54,76 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('正在播放')),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            children: [
-              const Spacer(flex: 1),
-              Container(
-                width: MediaQuery.sizeOf(context).width * 0.7,
-                height: MediaQuery.sizeOf(context).width * 0.7,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: [BoxShadow(
-                    color: Colors.black.withOpacity(0.1), blurRadius: 20, offset: const Offset(0, 8))],
-                ),
-                child: _currentArt != null && _currentArt!.isNotEmpty
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.memory(_currentArt!, fit: BoxFit.cover))
-                    : Icon(Icons.album_outlined, size: 80,
-                        color: theme.colorScheme.onSurface.withOpacity(0.15)),
+        child: LayoutBuilder(builder: (context, constraints) {
+          final availableWidth = constraints.maxWidth;
+          final artSize = (availableWidth * 0.7).clamp(150.0, 350.0);
+          final hPadding = availableWidth < 400 ? 12.0 : 24.0;
+
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(horizontal: hPadding),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(children: [
+                  const Spacer(flex: 1),
+                  Container(
+                    width: artSize, height: artSize,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(8),
+                      boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, offset: const Offset(0, 8))]),
+                    child: _currentArt != null && _currentArt!.isNotEmpty
+                        ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(_currentArt!, fit: BoxFit.cover))
+                        : Icon(Icons.album_outlined, size: 80, color: theme.colorScheme.onSurface.withOpacity(0.15)),
+                  ),
+                  const Spacer(flex: 1),
+                  Text(track.title, style: theme.textTheme.headlineMedium,
+                    textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 8),
+                  Text('${track.artist} — ${track.album}',
+                    style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                    textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 24),
+                  Row(children: [
+                    Text(_fmt(state.position), style: theme.textTheme.labelSmall),
+                    Expanded(child: Slider(
+                      value: state.duration.inMilliseconds > 0
+                          ? (state.position.inMilliseconds / state.duration.inMilliseconds).clamp(0.0, 1.0) : 0.0,
+                      onChanged: (v) {
+                        if (state.duration.inMilliseconds > 0)
+                          controller.seek(Duration(milliseconds: (v * state.duration.inMilliseconds).round()));
+                      })),
+                    Text(_fmt(state.duration), style: theme.textTheme.labelSmall),
+                  ]),
+                  const SizedBox(height: 12),
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    IconButton(icon: Icon(
+                      state.loopMode == LoopMode.one ? Icons.repeat_one : state.loopMode == LoopMode.all ? Icons.repeat : Icons.repeat_outlined,
+                      color: state.loopMode != LoopMode.off ? theme.colorScheme.primary : null), onPressed: controller.cycleLoopMode),
+                    const SizedBox(width: 8),
+                    IconButton(icon: const Icon(Icons.skip_previous, size: 32), onPressed: controller.previous),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      icon: Icon(state.isPlaying ? Icons.pause : Icons.play_arrow, size: 32),
+                      onPressed: controller.togglePlayPause,
+                      style: IconButton.styleFrom(padding: const EdgeInsets.all(16))),
+                    const SizedBox(width: 8),
+                    IconButton(icon: const Icon(Icons.skip_next, size: 32), onPressed: controller.next),
+                    const SizedBox(width: 8),
+                    IconButton(icon: Icon(Icons.shuffle,
+                      color: state.shuffleModeEnabled ? theme.colorScheme.primary : null), onPressed: controller.toggleShuffle),
+                  ]),
+                  const SizedBox(height: 12),
+                  if (state.queue.isNotEmpty)
+                    Text('${state.currentIndex + 1} / ${state.queue.length}', style: theme.textTheme.labelSmall),
+                  const Spacer(flex: 1),
+                ]),
               ),
-              const Spacer(flex: 1),
-              Text(track.title, style: theme.textTheme.headlineMedium,
-                textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 8),
-              Text('${track.artist} — ${track.album}',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: theme.colorScheme.onSurface.withOpacity(0.6)),
-                textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 32),
-              Row(children: [
-                Text(_fmt(state.position), style: theme.textTheme.labelSmall),
-                Expanded(child: Slider(
-                  value: state.duration.inMilliseconds > 0
-                      ? (state.position.inMilliseconds / state.duration.inMilliseconds).clamp(0.0, 1.0) : 0.0,
-                  onChanged: (v) {
-                    if (state.duration.inMilliseconds > 0) {
-                      controller.seek(Duration(milliseconds: (v * state.duration.inMilliseconds).round()));
-                    }
-                  },
-                )),
-                Text(_fmt(state.duration), style: theme.textTheme.labelSmall),
-              ]),
-              const SizedBox(height: 16),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                IconButton(
-                  icon: Icon(
-                    state.loopMode == LoopMode.one ? Icons.repeat_one
-                        : state.loopMode == LoopMode.all ? Icons.repeat : Icons.repeat_outlined,
-                    color: state.loopMode != LoopMode.off ? theme.colorScheme.primary : null),
-                  onPressed: controller.cycleLoopMode),
-                const SizedBox(width: 16),
-                IconButton(icon: const Icon(Icons.skip_previous, size: 36), onPressed: controller.previous),
-                const SizedBox(width: 16),
-                IconButton.filled(
-                  icon: Icon(state.isPlaying ? Icons.pause : Icons.play_arrow, size: 40),
-                  onPressed: controller.togglePlayPause,
-                  style: IconButton.styleFrom(minimumSize: const Size(72, 72))),
-                const SizedBox(width: 16),
-                IconButton(icon: const Icon(Icons.skip_next, size: 36), onPressed: controller.next),
-                const SizedBox(width: 16),
-                IconButton(
-                  icon: Icon(Icons.shuffle,
-                    color: state.shuffleModeEnabled ? theme.colorScheme.primary : null),
-                  onPressed: controller.toggleShuffle),
-              ]),
-              const SizedBox(height: 16),
-              if (state.queue.isNotEmpty)
-                Text('${state.currentIndex + 1} / ${state.queue.length}', style: theme.textTheme.labelSmall),
-              const Spacer(flex: 1),
-            ],
-          ),
-        ),
+            ),
+          );
+        }),
       ),
     );
   }
 
-  String _fmt(Duration d) {
-    final m = d.inMinutes;
-    final s = d.inSeconds.remainder(60);
-    return '$m:${s.toString().padLeft(2, '0')}';
-  }
+  String _fmt(Duration d) => '${d.inMinutes}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
 }
