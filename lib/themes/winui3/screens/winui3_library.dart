@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../features/library/library_screen.dart';
 import '../../../core/audio/audio_engine.dart';
+import '../../../core/audio/metadata_parser.dart';
 import '../../../core/models/album.dart';
 import '../../../features/player/now_playing_screen.dart';
 import '../../../features/settings/settings_screen.dart';

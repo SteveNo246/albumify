@@ -5,6 +5,7 @@ import '../../../features/library/library_screen.dart';
 import '../../../core/audio/audio_engine.dart';
 import '../../../core/models/album.dart';
 import '../fluent_theme.dart';
+import '../../../core/audio/metadata_parser.dart';
 import '../../../features/settings/settings_screen.dart';
 import '../../../features/player/now_playing_screen.dart';
 
@@ -64,7 +65,7 @@ class _FluentLibraryScreenState extends ConsumerState<FluentLibraryScreen> {
     showSearch(context: context, delegate: _FluentSearchDelegate(ref));
   }
 
-  Drawer _buildDrawer(ThemeData theme) {
+  Widget _buildDrawer(ThemeData theme) {
     return AcrylicContainer(
       borderRadius: BorderRadius.zero, blurSigma: 40,
       child: Drawer(backgroundColor: Colors.transparent, elevation: 0,
