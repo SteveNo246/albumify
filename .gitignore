@@ -29,7 +29,7 @@ android/local.properties
 android/.gradle/
 android/key.properties
 *.jks
-*.keystore
+!android/app/debug.keystore
 
 # Environment
 .env

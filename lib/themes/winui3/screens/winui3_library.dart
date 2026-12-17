@@ -4,259 +4,181 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../features/library/library_screen.dart';
 import '../../../core/audio/audio_engine.dart';
 import '../../../core/models/album.dart';
+import '../../player/now_playing_screen.dart';
+import '../../settings/settings_screen.dart';
 
-/// Win11 Media Player style: NavigationView sidebar + album grid/list toggle
+/// Win11 Media Player mobile: NavigationView sidebar, no bottom nav bar
 class WinUI3LibraryScreen extends ConsumerStatefulWidget {
   const WinUI3LibraryScreen({super.key});
-
   @override
   ConsumerState<WinUI3LibraryScreen> createState() => _WinUI3LibraryScreenState();
 }
 
 class _WinUI3LibraryScreenState extends ConsumerState<WinUI3LibraryScreen> {
-  int _selectedNav = 0;
-  bool _isGridView = true;
+  String _currentView = 'albums';
+  bool _sidebarOpen = false;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Row(children: [
+          // Collapsible sidebar
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: _sidebarOpen ? 200 : 48,
+            color: theme.colorScheme.surface,
+            child: Column(children: [
+              // Toggle button
+              IconButton(icon: Icon(_sidebarOpen ? Icons.menu_open : Icons.menu),
+                onPressed: () => setState(() => _sidebarOpen = !_sidebarOpen)),
+              if (_sidebarOpen) ...[
+                Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: TextField(decoration: InputDecoration(hintText: '搜索', prefixIcon: const Icon(Icons.search, size: 18), isDense: true),
+                    onChanged: (_) {})),
+                const SizedBox(height: 8),
+              ],
+              _navItem(Icons.home_outlined, '首页', 'home'),
+              _navItem(Icons.library_music_outlined, '专辑', 'albums'),
+              _navItem(Icons.person_outline, '艺术家', 'artists'),
+              _navItem(Icons.music_note_outlined, '歌曲', 'songs'),
+              _navItem(Icons.play_circle_outline, '正在播放', 'nowplaying'),
+              const Spacer(),
+              _navItem(Icons.refresh, '扫描', 'rescan'),
+              _navItem(Icons.settings_outlined, '设置', 'settings'),
+              const SizedBox(height: 8),
+            ]),
+          ),
+          // Main content
+          Expanded(child: _buildContent()),
+        ]),
+      ),
+    );
+  }
+
+  Widget _navItem(IconData icon, String label, String view) {
+    final selected = _currentView == view;
+    final theme = Theme.of(context);
+    return Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Material(color: selected ? theme.colorScheme.primary.withOpacity(0.12) : Colors.transparent,
+        borderRadius: BorderRadius.circular(4),
+        child: InkWell(onTap: () {
+          if (view == 'rescan') {
+            ref.read(scanningProvider.notifier).state = true;
+            MusicScanner.scanLibrary().then((albums) {
+              ref.read(albumsProvider.notifier).state = albums;
+              ref.read(scanningProvider.notifier).state = false;
+            });
+          } else {
+            setState(() => _currentView = view);
+          }
+        }, borderRadius: BorderRadius.circular(4),
+          child: Padding(padding: EdgeInsets.symmetric(horizontal: _sidebarOpen ? 12 : 8, vertical: 10),
+            child: Row(children: [
+              Icon(icon, size: 18, color: selected ? theme.colorScheme.primary : null),
+              if (_sidebarOpen) ...[const SizedBox(width: 12),
+                Text(label, style: TextStyle(fontSize: 13, fontFamily: 'SegoeUI',
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected ? theme.colorScheme.primary : null))],
+            ])))));
+  }
+
+  Widget _buildContent() {
+    switch (_currentView) {
+      case 'albums': return const _WinAlbumsView();
+      case 'artists': return const _WinArtistsView();
+      case 'songs': return const _WinSongsView();
+      case 'nowplaying': return const NowPlayingScreen();
+      case 'settings': return const SettingsScreen();
+      default: return const _WinAlbumsView();
+    }
+  }
+}
+
+class _WinAlbumsView extends ConsumerWidget {
+  const _WinAlbumsView();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final albums = ref.watch(albumsProvider);
     final playback = ref.watch(playbackStateProvider);
     final theme = Theme.of(context);
-    final isWide = MediaQuery.sizeOf(context).width > 640;
-
-    return Scaffold(
-      body: Row(
-        children: [
-          // NavigationView sidebar
-          if (isWide)
-            Container(
-              width: 200,
-              color: theme.colorScheme.surface,
-              child: SafeArea(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                      child: TextField(
-                        decoration: InputDecoration(
-                          hintText: '搜索',
-                          prefixIcon: const Icon(Icons.search, size: 18),
-                          isDense: true,
-                        ),
-                        onChanged: (_) {},
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _WinNavItem(icon: Icons.home_outlined, label: '首页',
-                      selected: _selectedNav == 0, onTap: () => setState(() => _selectedNav = 0)),
-                    _WinNavItem(icon: Icons.library_music_outlined, label: '音乐库',
-                      selected: _selectedNav == 1, onTap: () => setState(() => _selectedNav = 1)),
-                    _WinNavItem(icon: Icons.queue_music_outlined, label: '播放队列',
-                      selected: _selectedNav == 2, onTap: () => setState(() => _selectedNav = 2)),
-                    _WinNavItem(icon: Icons.playlist_play, label: '播放列表',
-                      selected: _selectedNav == 3, onTap: () => setState(() => _selectedNav = 3)),
-                    const Spacer(),
-                    _WinNavItem(icon: Icons.settings_outlined, label: '设置',
-                      selected: _selectedNav == 4, onTap: () => setState(() => _selectedNav = 4)),
-                    const SizedBox(height: 8),
-                  ],
-                ),
-              ),
-            ),
-          // Main content
-          Expanded(
-            child: SafeArea(
-              child: Column(
-                children: [
-                  // Top bar with title + view toggle
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                    child: Row(
-                      children: [
-                        if (!isWide)
-                          IconButton(icon: const Icon(Icons.menu), onPressed: () {}),
-                        Text('专辑', style: theme.textTheme.headlineMedium),
-                        const Spacer(),
-                        IconButton(
-                          icon: Icon(_isGridView ? Icons.view_list : Icons.grid_view),
-                          tooltip: _isGridView ? '列表视图' : '网格视图',
-                          onPressed: () => setState(() => _isGridView = !_isGridView),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Content
-                  Expanded(
-                    child: albums.isEmpty
-                        ? Center(child: Text('暂无专辑', style: theme.textTheme.bodyLarge))
-                        : _isGridView
-                            ? _buildGrid(albums, playback, theme)
-                            : _buildList(albums, playback, theme),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      // Bottom nav for narrow screens
-      bottomNavigationBar: !isWide
-          ? NavigationBar(
-              selectedIndex: _selectedNav,
-              onDestinationSelected: (i) => setState(() => _selectedNav = i),
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.home_outlined), label: '首页'),
-                NavigationDestination(icon: Icon(Icons.library_music_outlined), label: '音乐库'),
-                NavigationDestination(icon: Icon(Icons.queue_music_outlined), label: '队列'),
-                NavigationDestination(icon: Icon(Icons.settings_outlined), label: '设置'),
-              ],
-            )
-          : null,
-    );
-  }
-
-  Widget _buildGrid(List<Album> albums, PlaybackState playback, ThemeData theme) {
-    return GridView.builder(
-      padding: const EdgeInsets.all(12),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: MediaQuery.sizeOf(context).width > 900 ? 5
-            : MediaQuery.sizeOf(context).width > 600 ? 4 : 2,
-        childAspectRatio: 0.75,
-        crossAxisSpacing: 12, mainAxisSpacing: 12,
-      ),
-      itemCount: albums.length,
-      itemBuilder: (context, index) {
-        final album = albums[index];
-        final isCurrent = playback.currentTrack?.albumId == album.id;
-        return _WinAlbumCard(
-          album: album, isPlaying: isCurrent && playback.isPlaying,
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => AlbumDetailScreen(album: album))),
-        );
-      },
-    );
-  }
-
-  Widget _buildList(List<Album> albums, PlaybackState playback, ThemeData theme) {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      itemCount: albums.length,
-      itemBuilder: (context, index) {
-        final album = albums[index];
-        final isCurrent = playback.currentTrack?.albumId == album.id;
-        final artBytes = albumArtCache[album.id];
-        return ListTile(
-          leading: Container(
-            width: 44, height: 44,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(4),
-              color: theme.colorScheme.surface),
-            child: artBytes != null && artBytes.isNotEmpty
-                ? ClipRRect(borderRadius: BorderRadius.circular(4),
-                    child: Image.memory(artBytes, fit: BoxFit.cover))
-                : Icon(Icons.album_outlined, size: 22,
-                    color: theme.colorScheme.onSurface.withOpacity(0.3)),
-          ),
-          title: Text(album.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: isCurrent ? theme.colorScheme.primary : null)),
-          subtitle: Text('${album.artist} · ${album.trackCount}首',
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium),
-          trailing: isCurrent && playback.isPlaying
-              ? Icon(Icons.equalizer, color: theme.colorScheme.primary) : null,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => AlbumDetailScreen(album: album))),
-        );
-      },
-    );
+    if (albums.isEmpty) return Center(child: Text('暂无专辑', style: theme.textTheme.bodyLarge));
+    return Column(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Row(children: [Text('专辑', style: theme.textTheme.headlineMedium)])),
+      Expanded(child: GridView.builder(padding: const EdgeInsets.all(12),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: MediaQuery.sizeOf(context).width > 900 ? 5 : MediaQuery.sizeOf(context).width > 600 ? 4 : 2,
+          childAspectRatio: 0.75, crossAxisSpacing: 12, mainAxisSpacing: 12),
+        itemCount: albums.length,
+        itemBuilder: (_, i) {
+          final album = albums[i];
+          final isCurrent = playback.currentTrack?.albumId == album.id;
+          final artBytes = albumArtCache[album.id];
+          return Card(clipBehavior: Clip.antiAlias, child: InkWell(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AlbumDetailScreen(album: album))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Container(width: double.infinity, color: theme.colorScheme.surface,
+                child: artBytes != null && artBytes.isNotEmpty ? Image.memory(artBytes, fit: BoxFit.cover)
+                    : Center(child: Icon(Icons.album_outlined, size: 48, color: theme.colorScheme.onSurface.withOpacity(0.2))))),
+              Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+                child: Text(album.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(color: isCurrent ? theme.colorScheme.primary : null))),
+              Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                child: Row(children: [
+                  if (isCurrent && playback.isPlaying) ...[Icon(Icons.equalizer, size: 14, color: theme.colorScheme.primary), const SizedBox(width: 4)],
+                  Expanded(child: Text(album.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium)),
+                  Text('${album.trackCount}首', style: theme.textTheme.labelSmall),
+                ])),
+            ])));
+        })),
+    ]);
   }
 }
 
-class _WinNavItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _WinNavItem({required this.icon, required this.label, this.selected = false, required this.onTap});
-
+class _WinArtistsView extends ConsumerWidget {
+  const _WinArtistsView();
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final albums = ref.watch(albumsProvider);
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      child: Material(
-        color: selected ? theme.colorScheme.primary.withOpacity(0.12) : Colors.transparent,
-        borderRadius: BorderRadius.circular(4),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(4),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(children: [
-              Icon(icon, size: 18, color: selected ? theme.colorScheme.primary : null),
-              const SizedBox(width: 12),
-              Text(label, style: TextStyle(fontSize: 13, fontFamily: 'SegoeUI',
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected ? theme.colorScheme.primary : null)),
-            ]),
-          ),
-        ),
-      ),
-    );
+    final artists = <String>{};
+    for (final a in albums) artists.add(a.artist);
+    final sorted = artists.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return Column(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Text('艺术家', style: theme.textTheme.headlineMedium)),
+      Expanded(child: ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 12),
+        itemCount: sorted.length,
+        itemBuilder: (_, i) => ListTile(title: Text(sorted[i], style: theme.textTheme.titleMedium)))),
+    ]);
   }
 }
 
-class _WinAlbumCard extends StatelessWidget {
-  final Album album;
-  final bool isPlaying;
-  final VoidCallback onTap;
-
-  const _WinAlbumCard({required this.album, required this.isPlaying, required this.onTap});
-
+class _WinSongsView extends ConsumerWidget {
+  const _WinSongsView();
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final albums = ref.watch(albumsProvider);
+    final playback = ref.watch(playbackStateProvider);
     final theme = Theme.of(context);
-    final artBytes = albumArtCache[album.id];
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                color: theme.colorScheme.surface,
-                child: artBytes != null && artBytes.isNotEmpty
-                    ? Image.memory(artBytes, fit: BoxFit.cover)
-                    : Center(child: Icon(Icons.album_outlined, size: 48,
-                        color: theme.colorScheme.onSurface.withOpacity(0.2))),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
-              child: Text(album.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: isPlaying ? theme.colorScheme.primary : null)),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-              child: Row(children: [
-                if (isPlaying) ...[
-                  Icon(Icons.equalizer, size: 14, color: theme.colorScheme.primary),
-                  const SizedBox(width: 4),
-                ],
-                Expanded(child: Text(album.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium)),
-                Text('${album.trackCount}首', style: theme.textTheme.labelSmall),
-              ]),
-            ),
-          ],
-        ),
-      ),
-    );
+    final allTracks = albums.expand((a) => a.sortedTracks).toList();
+    return Column(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Text('歌曲', style: theme.textTheme.headlineMedium)),
+      Expanded(child: ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 8),
+        itemCount: allTracks.length,
+        itemBuilder: (_, i) {
+          final t = allTracks[i];
+          final isCurrent = playback.currentTrack?.id == t.id;
+          return ListTile(
+            title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: isCurrent ? theme.colorScheme.primary : null)),
+            subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyMedium),
+            trailing: isCurrent && playback.isPlaying ? Icon(Icons.equalizer, color: theme.colorScheme.primary) : null,
+            onTap: () => ref.read(playbackStateProvider.notifier).playTrack(t, contextQueue: allTracks));
+        })),
+    ]);
   }
 }

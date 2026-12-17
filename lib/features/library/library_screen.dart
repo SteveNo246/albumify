@@ -303,10 +303,15 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
                   color: isCurrent ? theme.colorScheme.primary : null,
                   fontWeight: isCurrent ? FontWeight.w600 : null)),
                 subtitle: Text(_formatDuration(track.duration), style: theme.textTheme.bodyMedium),
-                trailing: isCurrent && playback.isPlaying
-                    ? Icon(Icons.equalizer, color: theme.colorScheme.primary) : null,
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(icon: const Icon(Icons.info_outline, size: 18), tooltip: '曲目信息',
+                    onPressed: () => _showTrackInfo(context, track)),
+                  if (isCurrent && playback.isPlaying)
+                    Icon(Icons.equalizer, color: theme.colorScheme.primary),
+                ]),
                 onTap: () => ref.read(playbackStateProvider.notifier)
                     .playTrack(track, contextQueue: sortedTracks),
+                onLongPress: () => _showTrackInfo(context, track),
               );
             }, childCount: sortedTracks.length),
           ),
@@ -319,5 +324,31 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
     final m = d.inMinutes;
     final s = d.inSeconds.remainder(60);
     return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
+  void _showTrackInfo(BuildContext context, Track track) {
+    showDialog(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('曲目信息'),
+      content: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _infoRow('标题', track.title),
+        _infoRow('艺术家', track.artist),
+        _infoRow('专辑', track.album),
+        _infoRow('曲目号', '${track.trackNumber}'),
+        _infoRow('碟片号', '${track.discNumber}'),
+        _infoRow('时长', _formatDuration(track.duration)),
+        _infoRow('年份', track.year > 0 ? '${track.year}' : '未知'),
+        _infoRow('流派', track.genre ?? '未知'),
+        _infoRow('文件路径', track.filePath),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('关闭'))],
+    ));
+  }
+
+  Widget _infoRow(String label, String value) {
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 70, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
+      ]));
   }
 }
