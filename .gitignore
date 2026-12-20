@@ -1,0 +1,39 @@
+# Flutter/Dart
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+*.g.dart
+*.freezed.dart
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.project
+.classpath
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Android
+android/app/debug
+android/app/release
+android/local.properties
+android/.gradle/
+android/key.properties
+*.jks
+!android/app/debug.keystore
+
+# Environment
+.env
+.env.*
+
+# Generated
+pubspec.lock
