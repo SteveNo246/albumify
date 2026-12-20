@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../themes/theme_provider.dart';
 import '../../themes/theme_mode_enum.dart';
@@ -12,22 +12,22 @@ class SettingsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('璁剧疆')),
+      appBar: AppBar(title: const Text('设置')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('澶栬', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.5)),
+          Text('外观', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.5)),
           const SizedBox(height: 8),
           ...AppThemeMode.values.map((mode) => _ThemeOptionTile(
                 mode: mode, isSelected: currentTheme == mode,
                 onTap: () => ref.read(themeProvider.notifier).setTheme(mode))),
           const Divider(height: 32),
-          Text('鍏充簬', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.5)),
+          Text('关于', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.5)),
           const SizedBox(height: 8),
           ListTile(leading: const Icon(Icons.info_outline),
             title: const Text('Albumify'), subtitle: const Text('v2.2.0')),
           ListTile(leading: const Icon(Icons.code),
-            title: const Text('寮€婧愰」鐩?), subtitle: const Text('鍩轰簬 Flutter 鏋勫缓')),
+            title: const Text('开源项目'), subtitle: const Text('基于 Flutter 构建')),
         ],
       ),
     );
