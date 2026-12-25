@@ -1,10 +1,10 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../features/library/library_screen.dart';
 import '../../../core/audio/audio_engine.dart';
 import '../../../core/audio/metadata_parser.dart';
 import '../../../shared/track_info.dart';
+import '../../../shared/album_cover_image.dart';
 import '../../../core/models/album.dart';
 import '../../../core/models/track.dart';
 import '../../../features/player/now_playing_screen.dart';
@@ -46,7 +46,6 @@ class _WinUI3LibraryScreenState extends ConsumerState<WinUI3LibraryScreen> {
     return Scaffold(
       body: SafeArea(
         child: Row(children: [
-          // Sidebar
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             width: _sidebarOpen ? 240 : 48,
@@ -59,7 +58,6 @@ class _WinUI3LibraryScreenState extends ConsumerState<WinUI3LibraryScreen> {
                   onPressed: () => setState(() => _sidebarOpen = !_sidebarOpen)))),
               Padding(padding: const EdgeInsets.only(top: 52),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  // Search: always same position, icon when collapsed, field when expanded
                   Padding(padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
                     child: SizedBox(height: 40,
                       child: _sidebarOpen
@@ -81,9 +79,7 @@ class _WinUI3LibraryScreenState extends ConsumerState<WinUI3LibraryScreen> {
                 ])),
             ]),
           ),
-          // Main content with optional inline search bar
           Expanded(child: Column(children: [
-            // Inline search bar (when sidebar collapsed and search toggled)
             if (_inlineSearchOpen && !_sidebarOpen)
               Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: TextField(controller: _searchController, autofocus: true,
@@ -164,13 +160,14 @@ class _WinAlbumsView extends ConsumerWidget {
         itemBuilder: (_, i) {
           final album = filtered[i];
           final isCurrent = playback.currentTrack?.albumId == album.id;
-          final artBytes = albumArtCache[album.id];
           return Card(clipBehavior: Clip.antiAlias, child: InkWell(
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AlbumDetailScreen(album: album))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: Container(width: double.infinity, color: theme.colorScheme.surface,
-                child: artBytes != null && artBytes.isNotEmpty ? Image.memory(artBytes, fit: BoxFit.cover)
-                    : Center(child: Icon(Icons.album_outlined, size: 48, color: theme.colorScheme.onSurface.withOpacity(0.2))))),
+              Expanded(child: AlbumCoverImage(
+                albumTitle: album.title,
+                artist: album.artist,
+                fit: BoxFit.cover,
+              )),
               Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
                 child: Text(album.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(color: isCurrent ? theme.colorScheme.primary : null))),
@@ -211,7 +208,7 @@ class _WinArtistsView extends ConsumerWidget {
           final name = sorted[i];
           final tracks = artistMap[name]!;
           return ListTile(title: Text(name, style: theme.textTheme.titleMedium),
-            subtitle: Text('${tracks.length} 首�+�目', style: theme.textTheme.bodyMedium),
+            subtitle: Text('${tracks.length} 首曲目', style: theme.textTheme.bodyMedium),
             onTap: () => Navigator.push(context, MaterialPageRoute(
               builder: (_) => ArtistDetailScreen(artist: name, tracks: tracks))));
         })),

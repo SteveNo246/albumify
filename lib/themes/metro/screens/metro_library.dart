@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
@@ -7,6 +6,7 @@ import '../../../core/audio/audio_engine.dart';
 import '../../../core/models/album.dart';
 import '../../../features/settings/settings_screen.dart';
 import '../../../shared/track_info.dart';
+import '../../../shared/album_cover_image.dart';
 import '../metro_theme.dart';
 
 class MetroLibraryScreen extends ConsumerStatefulWidget {
@@ -118,21 +118,24 @@ class _MetroAlbumsTab extends ConsumerWidget {
       itemBuilder: (context, index) {
         final album = albums[index];
         final isCurrent = playback.currentTrack?.albumId == album.id;
-        final artBytes = albumArtCache[album.id];
         return InkWell(
           onTap: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => AlbumDetailScreen(album: album))),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(children: [
-              Container(
+              SizedBox(
                 width: 62,
                 height: 62,
-                color: MetroColors.darkSurface,
-                child: artBytes != null && artBytes.isNotEmpty
-                    ? Image.memory(artBytes, fit: BoxFit.cover)
-                    : Icon(Icons.album_outlined,
-                        size: 30, color: Colors.white.withOpacity(0.3)),
+                child: AlbumCoverImage(
+                  albumTitle: album.title,
+                  artist: album.artist,
+                  width: 62,
+                  height: 62,
+                  fit: BoxFit.cover,
+                  fallbackSize: 30,
+                  placeholderColor: MetroColors.darkSurface,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -285,20 +288,11 @@ class _MetroSongsTab extends ConsumerWidget {
   }
 }
 
-class MetroNowPlayingScreen extends ConsumerStatefulWidget {
+class MetroNowPlayingScreen extends ConsumerWidget {
   const MetroNowPlayingScreen({super.key});
-  @override
-  ConsumerState<MetroNowPlayingScreen> createState() =>
-      _MetroNowPlayingScreenState();
-}
-
-class _MetroNowPlayingScreenState
-    extends ConsumerState<MetroNowPlayingScreen> {
-  Uint8List? _art;
-  String? _albumId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(playbackStateProvider);
     final ctrl = ref.read(playbackStateProvider.notifier);
 
@@ -318,10 +312,6 @@ class _MetroNowPlayingScreenState
       );
     }
     final track = state.currentTrack!;
-    if (track.albumId != _albumId) {
-      _albumId = track.albumId;
-      _art = albumArtCache[track.albumId];
-    }
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -334,12 +324,13 @@ class _MetroNowPlayingScreenState
             flex: 7,
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: _art != null && _art!.isNotEmpty
-                  ? Image.memory(_art!, fit: BoxFit.contain)
-                  : Container(
-                      color: MetroColors.darkSurface,
-                      child: Icon(Icons.album_outlined,
-                          size: 120, color: Colors.white.withOpacity(0.2))),
+              child: AlbumCoverImage(
+                albumTitle: track.album,
+                artist: track.artist,
+                fit: BoxFit.contain,
+                fallbackSize: 120,
+                placeholderColor: MetroColors.darkSurface,
+              ),
             ),
           ),
           Expanded(

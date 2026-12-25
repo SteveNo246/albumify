@@ -5,8 +5,8 @@ import '../themes/theme_provider.dart';
 import '../themes/theme_mode_enum.dart';
 import '../features/library/library_screen.dart';
 import '../core/audio/metadata_parser.dart';
+import '../core/services/cover_service.dart';
 import '../themes/metro/screens/metro_library.dart';
-import '../themes/metro/screens/metro_now_playing.dart';
 import '../themes/fluent/screens/fluent_library.dart';
 import '../themes/winui3/screens/winui3_library.dart';
 
@@ -47,15 +47,9 @@ class _MainShellState extends ConsumerState<MainShell> {
     if (!granted) return;
     ref.read(scanningProvider.notifier).state = true;
     try {
-      albumArtCache.clear();
+      ref.read(coverServiceProvider).clearMemoryCache();
       final albums = await MusicScanner.scanLibrary();
       ref.read(albumsProvider.notifier).state = albums;
-      for (final album in albums.take(20)) {
-        if (!albumArtCache.containsKey(album.id)) {
-          final art = await MusicScanner.getAlbumArtByFirstSong(album.id);
-          albumArtCache[album.id] = art;
-        }
-      }
     } catch (e) {
       debugPrint('扫描失败: $e');
     }

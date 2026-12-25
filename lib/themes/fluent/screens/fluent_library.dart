@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../features/library/library_screen.dart';
@@ -7,6 +6,7 @@ import '../../../core/models/album.dart';
 import '../fluent_theme.dart';
 import '../../../core/audio/metadata_parser.dart';
 import '../../../shared/track_info.dart';
+import '../../../shared/album_cover_image.dart';
 import '../../../features/settings/settings_screen.dart';
 import '../../../features/player/now_playing_screen.dart';
 
@@ -141,13 +141,14 @@ class _FluentAlbumsGrid extends ConsumerWidget {
       itemBuilder: (_, i) {
         final album = filtered[i];
         final isCurrent = playback.currentTrack?.albumId == album.id;
-        final artBytes = albumArtCache[album.id];
         return Card(clipBehavior: Clip.antiAlias, child: InkWell(
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AlbumDetailScreen(album: album))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Container(width: double.infinity, color: theme.colorScheme.surface,
-              child: artBytes != null && artBytes.isNotEmpty ? Image.memory(artBytes, fit: BoxFit.cover)
-                  : Center(child: Icon(Icons.album_outlined, size: 48, color: theme.colorScheme.onSurface.withOpacity(0.2))))),
+            Expanded(child: AlbumCoverImage(
+              albumTitle: album.title,
+              artist: album.artist,
+              fit: BoxFit.cover,
+            )),
             Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
               child: Text(album.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(color: isCurrent ? theme.colorScheme.primary : null))),

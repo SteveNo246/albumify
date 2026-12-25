@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -6,12 +5,12 @@ import '../../core/audio/audio_engine.dart';
 import '../../core/audio/metadata_parser.dart';
 import '../../core/models/album.dart';
 import '../../core/models/track.dart';
+import '../../core/services/cover_service.dart';
+import '../../shared/album_cover_image.dart';
+import '../../shared/track_info.dart';
 
 final albumsProvider = StateProvider<List<Album>>((ref) => []);
 final scanningProvider = StateProvider<bool>((ref) => false);
-
-// Cache album artwork by album key
-final albumArtCache = <String, Uint8List?>{};
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -42,25 +41,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   Future<void> _scanLibrary() async {
     ref.read(scanningProvider.notifier).state = true;
     try {
-      albumArtCache.clear();
+      ref.read(coverServiceProvider).clearMemoryCache();
       final albums = await MusicScanner.scanLibrary();
       ref.read(albumsProvider.notifier).state = albums;
-      // Preload artwork for visible albums (first 20)
-      _preloadArt(albums.take(20).toList());
     } catch (e) {
       debugPrint('扫描失败: $e');
     }
     ref.read(scanningProvider.notifier).state = false;
-  }
-
-  Future<void> _preloadArt(List<Album> albums) async {
-    for (final album in albums) {
-      if (!albumArtCache.containsKey(album.id)) {
-        final art = await MusicScanner.getAlbumArtByFirstSong(album.id);
-        albumArtCache[album.id] = art;
-      }
-    }
-    if (mounted) setState(() {});
   }
 
   @override
@@ -157,7 +144,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
-class _AlbumCard extends StatelessWidget {
+class _AlbumCard extends ConsumerWidget {
   final Album album;
   final bool isPlaying;
   final VoidCallback onTap;
@@ -165,9 +152,8 @@ class _AlbumCard extends StatelessWidget {
   const _AlbumCard({required this.album, required this.isPlaying, required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final artBytes = albumArtCache[album.id];
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -177,15 +163,10 @@ class _AlbumCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Container(
-                width: double.infinity,
-                color: theme.colorScheme.surface,
-                child: artBytes != null && artBytes.isNotEmpty
-                    ? Image.memory(artBytes, fit: BoxFit.cover)
-                    : Center(
-                        child: Icon(Icons.album_outlined, size: 48,
-                          color: theme.colorScheme.onSurface.withOpacity(0.2)),
-                      ),
+              child: AlbumCoverImage(
+                albumTitle: album.title,
+                artist: album.artist,
+                fit: BoxFit.cover,
               ),
             ),
             Padding(
@@ -216,39 +197,18 @@ class _AlbumCard extends StatelessWidget {
   }
 }
 
-class AlbumDetailScreen extends ConsumerStatefulWidget {
+class AlbumDetailScreen extends ConsumerWidget {
   final Album album;
   const AlbumDetailScreen({super.key, required this.album});
 
   @override
-  ConsumerState<AlbumDetailScreen> createState() => _AlbumDetailScreenState();
-}
-
-class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
-  Uint8List? _artBytes;
-
-  @override
-  void initState() {
-    super.initState();
-    _artBytes = albumArtCache[widget.album.id];
-    if (_artBytes == null) {
-      MusicScanner.getAlbumArtByFirstSong(widget.album.id).then((art) {
-        if (art != null && art.isNotEmpty) {
-          albumArtCache[widget.album.id] = art;
-          if (mounted) setState(() => _artBytes = art);
-        }
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final sortedTracks = widget.album.sortedTracks;
+    final sortedTracks = album.sortedTracks;
     final playback = ref.watch(playbackStateProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.album.title)),
+      appBar: AppBar(title: Text(album.title)),
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
@@ -256,32 +216,31 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  Container(
-                    width: 120, height: 120,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: SizedBox(
+                      width: 120, height: 120,
+                      child: AlbumCoverImage(
+                        albumTitle: album.title,
+                        artist: album.artist,
+                        width: 120, height: 120,
+                        fit: BoxFit.cover,
+                      ),
                     ),
-                    child: _artBytes != null && _artBytes!.isNotEmpty
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: Image.memory(_artBytes!, fit: BoxFit.cover))
-                        : Icon(Icons.album_outlined, size: 48,
-                            color: theme.colorScheme.onSurface.withOpacity(0.2)),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(widget.album.title, style: theme.textTheme.headlineMedium),
+                        Text(album.title, style: theme.textTheme.headlineMedium),
                         const SizedBox(height: 4),
-                        Text(widget.album.artist, style: theme.textTheme.titleMedium),
+                        Text(album.artist, style: theme.textTheme.titleMedium),
                         const SizedBox(height: 8),
                         Text('${sortedTracks.length} 首曲目', style: theme.textTheme.bodyMedium),
                         const SizedBox(height: 12),
                         FilledButton.icon(
-                          onPressed: () => ref.read(playbackStateProvider.notifier).playAlbum(widget.album),
+                          onPressed: () => ref.read(playbackStateProvider.notifier).playAlbum(album),
                           icon: const Icon(Icons.play_arrow),
                           label: const Text('播放专辑'),
                         ),
@@ -306,13 +265,13 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
                 subtitle: Text(_formatDuration(track.duration), style: theme.textTheme.bodyMedium),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(icon: const Icon(Icons.info_outline, size: 18), tooltip: '曲目信息',
-                    onPressed: () => _showTrackInfo(context, track)),
+                    onPressed: () => showTrackInfoDialog(context, track)),
                   if (isCurrent && playback.isPlaying)
                     Icon(Icons.equalizer, color: theme.colorScheme.primary),
                 ]),
                 onTap: () => ref.read(playbackStateProvider.notifier)
                     .playTrack(track, contextQueue: sortedTracks),
-                onLongPress: () => _showTrackInfo(context, track),
+                onLongPress: () => showTrackInfoDialog(context, track),
               );
             }, childCount: sortedTracks.length),
           ),
@@ -325,31 +284,5 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
     final m = d.inMinutes;
     final s = d.inSeconds.remainder(60);
     return '$m:${s.toString().padLeft(2, '0')}';
-  }
-
-  void _showTrackInfo(BuildContext context, Track track) {
-    showDialog(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('曲目信息'),
-      content: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _infoRow('标题', track.title),
-        _infoRow('艺术家', track.artist),
-        _infoRow('专辑', track.album),
-        _infoRow('曲目号', '${track.trackNumber}'),
-        _infoRow('碟片号', '${track.discNumber}'),
-        _infoRow('时长', _formatDuration(track.duration)),
-        _infoRow('年份', track.year > 0 ? '${track.year}' : '未知'),
-        _infoRow('流派', track.genre ?? '未知'),
-        _infoRow('文件路径', track.filePath),
-      ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('关闭'))],
-    ));
-  }
-
-  Widget _infoRow(String label, String value) {
-    return Padding(padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 70, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
-        Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
-      ]));
   }
 }

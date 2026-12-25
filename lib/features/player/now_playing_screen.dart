@@ -1,45 +1,22 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../core/audio/audio_engine.dart';
-import '../../core/audio/metadata_parser.dart';
-import '../library/library_screen.dart';
+import '../../shared/album_cover_image.dart';
 
-class NowPlayingScreen extends ConsumerStatefulWidget {
+class NowPlayingScreen extends ConsumerWidget {
   final bool embedded;
   const NowPlayingScreen({super.key, this.embedded = false});
-  @override
-  ConsumerState<NowPlayingScreen> createState() => _NowPlayingScreenState();
-}
-
-class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
-  Uint8List? _currentArt;
-  String? _currentAlbumId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(playbackStateProvider);
     final theme = Theme.of(context);
     final controller = ref.read(playbackStateProvider.notifier);
 
-    final albumId = state.currentTrack?.albumId;
-    if (albumId != null && albumId != _currentAlbumId) {
-      _currentAlbumId = albumId;
-      _currentArt = albumArtCache[albumId];
-      if (_currentArt == null) {
-        MusicScanner.getAlbumArtByFirstSong(albumId).then((art) {
-          if (art != null && art.isNotEmpty) {
-            albumArtCache[albumId] = art;
-            if (mounted) setState(() => _currentArt = art);
-          }
-        });
-      }
-    }
-
     if (state.currentTrack == null) {
       return Scaffold(
-        appBar: widget.embedded ? null : AppBar(title: const Text('正在播放')),
+        appBar: embedded ? null : AppBar(title: const Text('正在播放')),
         body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.music_note_outlined, size: 80, color: theme.colorScheme.onSurface.withOpacity(0.2)),
           const SizedBox(height: 16),
@@ -53,7 +30,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final track = state.currentTrack!;
 
     return Scaffold(
-      appBar: widget.embedded ? null : AppBar(title: const Text('正在播放')),
+      appBar: embedded ? null : AppBar(title: const Text('正在播放')),
       body: SafeArea(
         child: LayoutBuilder(builder: (context, constraints) {
           final availableWidth = constraints.maxWidth;
@@ -75,9 +52,17 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(cardRadius),
                       boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, offset: const Offset(0, 8))]),
-                    child: _currentArt != null && _currentArt!.isNotEmpty
-                        ? ClipRRect(borderRadius: BorderRadius.circular(cardRadius), child: Image.memory(_currentArt!, fit: BoxFit.cover))
-                        : Icon(Icons.album_outlined, size: 80, color: theme.colorScheme.onSurface.withOpacity(0.15)),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(cardRadius),
+                      child: AlbumCoverImage(
+                        albumTitle: track.album,
+                        artist: track.artist,
+                        width: artSize,
+                        height: artSize,
+                        fit: BoxFit.cover,
+                        fallbackSize: 80,
+                      ),
+                    ),
                   ),
                   const Spacer(flex: 1),
                   Text(track.title, style: theme.textTheme.headlineMedium,
