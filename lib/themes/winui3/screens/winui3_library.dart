@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../features/library/library_screen.dart';
 import '../../../core/audio/audio_engine.dart';
 import '../../../core/audio/metadata_parser.dart';
+import '../../../core/services/blacklist_service.dart';
 import '../../../shared/track_info.dart';
 import '../../../shared/album_cover_image.dart';
 import '../../../core/models/album.dart';
@@ -102,7 +103,8 @@ class _WinUI3LibraryScreenState extends ConsumerState<WinUI3LibraryScreen> {
         child: InkWell(onTap: onTap ?? () {
           if (view == 'rescan') {
             ref.read(scanningProvider.notifier).state = true;
-            MusicScanner.scanLibrary().then((albums) {
+            final blacklist = ref.read(blacklistProvider).blockedIds;
+            MusicScanner.scanLibrary(blacklist: blacklist).then((albums) {
               ref.read(albumsProvider.notifier).state = albums;
               ref.read(scanningProvider.notifier).state = false;
             });

@@ -10,7 +10,7 @@ class MusicScanner {
     return await _audioQuery.permissionsStatus();
   }
 
-  static Future<List<Album>> scanLibrary() async {
+  static Future<List<Album>> scanLibrary({Set<String>? blacklist}) async {
     final songs = await _audioQuery.querySongs(
       sortType: SongSortType.ALBUM,
       orderType: OrderType.ASC_OR_SMALLER,
@@ -25,6 +25,7 @@ class MusicScanner {
     final albumMap = <String, List<SongModel>>{};
     for (final song in songs) {
       final albumName = (song.album ?? '未知专辑').toLowerCase().trim();
+      if (blacklist != null && blacklist.contains(albumName)) continue;
       albumMap.putIfAbsent(albumName, () => []).add(song);
     }
 

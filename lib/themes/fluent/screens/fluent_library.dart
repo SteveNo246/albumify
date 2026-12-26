@@ -5,6 +5,7 @@ import '../../../core/audio/audio_engine.dart';
 import '../../../core/models/album.dart';
 import '../fluent_theme.dart';
 import '../../../core/audio/metadata_parser.dart';
+import '../../../core/services/blacklist_service.dart';
 import '../../../shared/track_info.dart';
 import '../../../shared/album_cover_image.dart';
 import '../../../features/settings/settings_screen.dart';
@@ -109,7 +110,8 @@ class _FluentLibraryScreenState extends ConsumerState<FluentLibraryScreen> {
         if (view == 'rescan') {
           Navigator.pop(context);
           ref.read(scanningProvider.notifier).state = true;
-          MusicScanner.scanLibrary().then((albums) {
+          final blacklist = ref.read(blacklistProvider).blockedIds;
+          MusicScanner.scanLibrary(blacklist: blacklist).then((albums) {
             ref.read(albumsProvider.notifier).state = albums;
             ref.read(scanningProvider.notifier).state = false;
           });

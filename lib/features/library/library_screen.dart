@@ -6,6 +6,7 @@ import '../../core/audio/metadata_parser.dart';
 import '../../core/models/album.dart';
 import '../../core/models/track.dart';
 import '../../core/services/cover_service.dart';
+import '../../core/services/blacklist_service.dart';
 import '../../shared/album_cover_image.dart';
 import '../../shared/track_info.dart';
 
@@ -42,7 +43,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     ref.read(scanningProvider.notifier).state = true;
     try {
       ref.read(coverServiceProvider).clearMemoryCache();
-      final albums = await MusicScanner.scanLibrary();
+      final blacklist = ref.read(blacklistProvider).blockedIds;
+      final albums = await MusicScanner.scanLibrary(blacklist: blacklist);
       ref.read(albumsProvider.notifier).state = albums;
     } catch (e) {
       debugPrint('扫描失败: $e');
@@ -209,7 +211,16 @@ class AlbumDetailScreen extends ConsumerWidget {
     final playback = ref.watch(playbackStateProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(album.title)),
+      appBar: AppBar(
+        title: Text(album.title),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.block),
+            tooltip: '屏蔽此专辑',
+            onPressed: () => _confirmBlock(context, ref),
+          ),
+        ],
+      ),
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
@@ -286,5 +297,26 @@ class AlbumDetailScreen extends ConsumerWidget {
     final m = d.inMinutes;
     final s = d.inSeconds.remainder(60);
     return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
+  void _confirmBlock(BuildContext context, WidgetRef ref) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('屏蔽专辑'),
+        content: Text('确定要屏蔽「${album.title}」吗？\n\n屏蔽后该专辑将不再显示在音乐库中，你可以在设置 → 已屏蔽专辑中恢复。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          FilledButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await ref.read(blacklistProvider).block(album.id);
+              if (context.mounted) Navigator.pop(context);
+            },
+            child: const Text('屏蔽'),
+          ),
+        ],
+      ),
+    );
   }
 }
