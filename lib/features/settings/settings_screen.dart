@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../themes/theme_provider.dart';
 import '../../themes/theme_mode_enum.dart';
 import '../../core/services/blacklist_service.dart';
+import '../../core/audio/metadata_parser.dart';
+import '../library/library_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -36,7 +38,7 @@ class SettingsScreen extends ConsumerWidget {
           Text('关于', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.5)),
           const SizedBox(height: 8),
           ListTile(leading: const Icon(Icons.info_outline),
-            title: const Text('Albumify'), subtitle: const Text('v2.4.0')),
+            title: const Text('Albumify'), subtitle: const Text('v2.4.1')),
           ListTile(leading: const Icon(Icons.code),
             title: const Text('开源项目'), subtitle: const Text('基于 Flutter 构建')),
         ],
@@ -75,6 +77,11 @@ class _BlacklistManageScreenState extends ConsumerState<_BlacklistManageScreen> 
   Future<void> _unblock(String albumId) async {
     await ref.read(blacklistProvider).unblock(albumId);
     await _load();
+    final blacklist = ref.read(blacklistProvider).blockedIds;
+    ref.read(scanningProvider.notifier).state = true;
+    final albums = await MusicScanner.scanLibrary(blacklist: blacklist);
+    ref.read(albumsProvider.notifier).state = albums;
+    ref.read(scanningProvider.notifier).state = false;
   }
 
   @override

@@ -52,32 +52,31 @@ class _WinUI3LibraryScreenState extends ConsumerState<WinUI3LibraryScreen> {
             width: _sidebarOpen ? 240 : 48,
             clipBehavior: Clip.hardEdge,
             decoration: BoxDecoration(color: theme.colorScheme.surface),
-            child: Stack(children: [
-              Positioned(top: 8, left: 4, child: SizedBox(width: 40, height: 40,
+            child: Column(children: [
+              SizedBox(height: 48, width: 48,
                 child: IconButton(icon: Icon(_sidebarOpen ? Icons.menu_open : Icons.menu, size: 20),
                   padding: EdgeInsets.zero,
-                  onPressed: () => setState(() => _sidebarOpen = !_sidebarOpen)))),
-              Padding(padding: const EdgeInsets.only(top: 52),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Padding(padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
-                    child: SizedBox(height: 40,
-                      child: _sidebarOpen
-                        ? TextField(controller: _searchController,
-                            decoration: InputDecoration(hintText: '搜索', prefixIcon: const Icon(Icons.search, size: 18), isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
-                            onChanged: _onSearchChanged)
-                        : _navItem(Icons.search, '搜索', null, onTap: () {
-                            setState(() => _sidebarOpen = true);
-                          }))),
-                  _navItem(Icons.library_music_outlined, '专辑', 'albums'),
-                  _navItem(Icons.person_outline, '艺术家', 'artists'),
-                  _navItem(Icons.music_note_outlined, '歌曲', 'songs'),
-                  _navItem(Icons.play_circle_outline, '正在播放', 'nowplaying'),
-                  const Spacer(),
-                  _navItem(Icons.refresh, '扫描', 'rescan'),
-                  _navItem(Icons.settings_outlined, '设置', 'settings'),
-                  const SizedBox(height: 8),
-                ])),
+                  onPressed: () => setState(() => _sidebarOpen = !_sidebarOpen))),
+              Expanded(child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Padding(padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
+                  child: SizedBox(height: 40,
+                    child: _sidebarOpen
+                      ? TextField(controller: _searchController,
+                          decoration: InputDecoration(hintText: '搜索', prefixIcon: const Icon(Icons.search, size: 18), isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8)),
+                          onChanged: _onSearchChanged)
+                      : _navItem(Icons.search, '搜索', null, onTap: () {
+                          setState(() => _sidebarOpen = true);
+                        }))),
+                _navItem(Icons.library_music_outlined, '专辑', 'albums'),
+                _navItem(Icons.person_outline, '艺术家', 'artists'),
+                _navItem(Icons.music_note_outlined, '歌曲', 'songs'),
+                _navItem(Icons.play_circle_outline, '正在播放', 'nowplaying'),
+                const Divider(indent: 8, endIndent: 8),
+                _navItem(Icons.refresh, '扫描', 'rescan'),
+                _navItem(Icons.settings_outlined, '设置', 'settings'),
+                const SizedBox(height: 8),
+              ]))),
             ]),
           ),
           Expanded(child: Column(children: [

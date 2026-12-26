@@ -311,6 +311,11 @@ class AlbumDetailScreen extends ConsumerWidget {
             onPressed: () async {
               Navigator.pop(ctx);
               await ref.read(blacklistProvider).block(album.id);
+              final blacklist = ref.read(blacklistProvider).blockedIds;
+              ref.read(scanningProvider.notifier).state = true;
+              final albums = await MusicScanner.scanLibrary(blacklist: blacklist);
+              ref.read(albumsProvider.notifier).state = albums;
+              ref.read(scanningProvider.notifier).state = false;
               if (context.mounted) Navigator.pop(context);
             },
             child: const Text('屏蔽'),
