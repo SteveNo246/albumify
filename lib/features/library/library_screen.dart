@@ -164,6 +164,7 @@ class _AlbumCard extends ConsumerWidget {
           children: [
             Expanded(
               child: AlbumCoverImage(
+                albumId: album.id,
                 albumTitle: album.title,
                 artist: album.artist,
                 fit: BoxFit.cover,
@@ -221,6 +222,7 @@ class AlbumDetailScreen extends ConsumerWidget {
                     child: SizedBox(
                       width: 120, height: 120,
                       child: AlbumCoverImage(
+                        albumId: album.id,
                         albumTitle: album.title,
                         artist: album.artist,
                         width: 120, height: 120,

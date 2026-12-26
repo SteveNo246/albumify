@@ -4,17 +4,19 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:on_audio_query/on_audio_query.dart';
 import 'package:path_provider/path_provider.dart';
 
 const _coverSizeThreshold = 800;
 const _cacheDirName = 'album_covers';
 const _mbBaseUrl = 'https://musicbrainz.org/ws/2';
 const _caaBaseUrl = 'https://coverartarchive.org';
-const _userAgent = 'Albumify/2.2 (https://github.com/SteveNo246/albumify)';
+const _userAgent = 'Albumify/2.3 (https://github.com/SteveNo246/albumify)';
 
 class CoverService {
   final Map<String, Uint8List> _memoryCache = {};
   final Map<String, bool> _failedLookup = {};
+  final _audioQuery = OnAudioQuery();
   Directory? _cacheDir;
   bool _initialized = false;
 
@@ -26,14 +28,7 @@ class CoverService {
     _initialized = true;
   }
 
-  String _cacheKey(String albumTitle, String artist) {
-    final raw = '${albumTitle.toLowerCase().trim()}|${artist.toLowerCase().trim()}';
-    var hash = 0;
-    for (var i = 0; i < raw.length; i++) {
-      hash = ((hash << 5) - hash + raw.codeUnitAt(i)) & 0x7fffffff;
-    }
-    return hash.toRadixString(16);
-  }
+  String _cacheKey(String albumId) => albumId;
 
   Future<File> _cacheFile(String key) async {
     await _ensureInit();
@@ -43,7 +38,6 @@ class CoverService {
   int _getImageDimensions(Uint8List bytes) {
     try {
       if (bytes.length < 4) return 0;
-      // JPEG: look for SOF markers
       if (bytes[0] == 0xFF && bytes[1] == 0xD8) {
         var offset = 2;
         while (offset < bytes.length - 9) {
@@ -59,7 +53,6 @@ class CoverService {
           offset += 2 + segLen;
         }
       }
-      // PNG
       if (bytes.length > 24 && bytes[0] == 0x89 && bytes[1] == 0x50) {
         final width = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
         final height = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
@@ -69,19 +62,39 @@ class CoverService {
     return 0;
   }
 
-  bool needsHighResCover(Uint8List? bytes) {
+  bool _needsHighResCover(Uint8List? bytes) {
     if (bytes == null || bytes.isEmpty) return true;
     final dim = _getImageDimensions(bytes);
     if (dim == 0) return bytes.length < 50 * 1024;
     return dim < _coverSizeThreshold;
   }
 
+  Future<Uint8List?> _getEmbeddedCover(String albumId) async {
+    try {
+      final songs = await _audioQuery.querySongs(
+        sortType: SongSortType.ALBUM,
+        orderType: OrderType.ASC_OR_SMALLER,
+        uriType: UriType.EXTERNAL,
+        ignoreCase: true,
+      );
+      for (final s in songs) {
+        final name = (s.album ?? '').toLowerCase().trim();
+        if (name == albumId) {
+          return await _audioQuery.queryArtwork(s.id, ArtworkType.AUDIO);
+        }
+      }
+    } catch (e) {
+      debugPrint('CoverService: embedded cover lookup failed: $e');
+    }
+    return null;
+  }
+
   Future<Uint8List?> getCover({
+    required String albumId,
     required String albumTitle,
     required String artist,
-    Uint8List? embeddedCover,
   }) async {
-    final key = _cacheKey(albumTitle, artist);
+    final key = _cacheKey(albumId);
 
     if (_memoryCache.containsKey(key)) return _memoryCache[key];
 
@@ -92,15 +105,23 @@ class CoverService {
       return bytes;
     }
 
-    if (!needsHighResCover(embeddedCover)) {
-      if (embeddedCover != null) {
-        _memoryCache[key] = embeddedCover;
-        await cacheFile.writeAsBytes(embeddedCover);
+    final embedded = await _getEmbeddedCover(albumId);
+
+    if (!_needsHighResCover(embedded)) {
+      if (embedded != null) {
+        _memoryCache[key] = embedded;
+        await cacheFile.writeAsBytes(embedded);
       }
-      return embeddedCover;
+      return embedded;
     }
 
-    if (_failedLookup.containsKey(key)) return embeddedCover;
+    if (_failedLookup.containsKey(key)) {
+      if (embedded != null) {
+        _memoryCache[key] = embedded;
+        await cacheFile.writeAsBytes(embedded);
+      }
+      return embedded;
+    }
 
     final hiRes = await _fetchFromNetwork(albumTitle, artist);
     if (hiRes != null) {
@@ -110,11 +131,11 @@ class CoverService {
     }
 
     _failedLookup[key] = true;
-    if (embeddedCover != null) {
-      _memoryCache[key] = embeddedCover;
-      await cacheFile.writeAsBytes(embeddedCover);
+    if (embedded != null) {
+      _memoryCache[key] = embedded;
+      await cacheFile.writeAsBytes(embedded);
     }
-    return embeddedCover;
+    return embedded;
   }
 
   Future<Uint8List?> _fetchFromNetwork(String albumTitle, String artist) async {
@@ -157,7 +178,6 @@ class CoverService {
         return resp.bodyBytes;
       }
 
-      // Try full resolution
       final fullUrl = Uri.parse('$_caaBaseUrl/release-group/$mbid/front-1200');
       final fullResp = await http
           .get(fullUrl, headers: {'User-Agent': _userAgent})
@@ -189,19 +209,17 @@ final albumCoverProvider =
 );
 
 class CoverKey {
+  final String albumId;
   final String albumTitle;
   final String artist;
-  final Uint8List? embeddedCover;
-  const CoverKey(this.albumTitle, this.artist, this.embeddedCover);
+  const CoverKey(this.albumId, this.albumTitle, this.artist);
 
   @override
   bool operator ==(Object other) =>
-      other is CoverKey &&
-      other.albumTitle == albumTitle &&
-      other.artist == artist;
+      other is CoverKey && other.albumId == albumId;
 
   @override
-  int get hashCode => Object.hash(albumTitle, artist);
+  int get hashCode => albumId.hashCode;
 }
 
 class CoverNotifier extends StateNotifier<CoverState> {
@@ -215,9 +233,9 @@ class CoverNotifier extends StateNotifier<CoverState> {
   Future<void> _load() async {
     final service = _ref.read(coverServiceProvider);
     final result = await service.getCover(
+      albumId: _key.albumId,
       albumTitle: _key.albumTitle,
       artist: _key.artist,
-      embeddedCover: _key.embeddedCover,
     );
     if (mounted) state = CoverState(bytes: result);
   }

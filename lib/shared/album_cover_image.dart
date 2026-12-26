@@ -1,12 +1,11 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/services/cover_service.dart';
 
 class AlbumCoverImage extends ConsumerWidget {
+  final String albumId;
   final String albumTitle;
   final String artist;
-  final Uint8List? embeddedCover;
   final double? width;
   final double? height;
   final BoxFit fit;
@@ -16,9 +15,9 @@ class AlbumCoverImage extends ConsumerWidget {
 
   const AlbumCoverImage({
     super.key,
+    required this.albumId,
     required this.albumTitle,
     required this.artist,
-    this.embeddedCover,
     this.width,
     this.height,
     this.fit = BoxFit.cover,
@@ -30,28 +29,25 @@ class AlbumCoverImage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final coverState = ref.watch(albumCoverProvider(
-      CoverKey(albumTitle, artist, embeddedCover),
+      CoverKey(albumId, albumTitle, artist),
     ));
 
     final theme = Theme.of(context);
     final bgColor = placeholderColor ?? theme.colorScheme.surface;
 
-    if (coverState.loading && embeddedCover == null) {
+    if (coverState.loading) {
       return Container(
         width: width,
         height: height,
         color: bgColor,
         child: Center(
-          child: SizedBox(
-            width: fallbackSize * 0.5,
-            height: fallbackSize * 0.5,
-            child: const CircularProgressIndicator(strokeWidth: 2),
-          ),
+          child: Icon(fallbackIcon, size: fallbackSize,
+              color: theme.colorScheme.onSurface.withOpacity(0.15)),
         ),
       );
     }
 
-    final bytes = coverState.bytes ?? embeddedCover;
+    final bytes = coverState.bytes;
     if (bytes != null && bytes.isNotEmpty) {
       return Image.memory(bytes, width: width, height: height, fit: fit);
     }

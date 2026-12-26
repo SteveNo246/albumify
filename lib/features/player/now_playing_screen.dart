@@ -55,6 +55,7 @@ class NowPlayingScreen extends ConsumerWidget {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(cardRadius),
                       child: AlbumCoverImage(
+                        albumId: track.albumId,
                         albumTitle: track.album,
                         artist: track.artist,
                         width: artSize,

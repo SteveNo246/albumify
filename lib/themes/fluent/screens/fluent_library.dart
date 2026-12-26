@@ -145,6 +145,7 @@ class _FluentAlbumsGrid extends ConsumerWidget {
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AlbumDetailScreen(album: album))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: AlbumCoverImage(
+              albumId: album.id,
               albumTitle: album.title,
               artist: album.artist,
               fit: BoxFit.cover,

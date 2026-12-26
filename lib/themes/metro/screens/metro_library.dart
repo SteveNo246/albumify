@@ -128,6 +128,7 @@ class _MetroAlbumsTab extends ConsumerWidget {
                 width: 62,
                 height: 62,
                 child: AlbumCoverImage(
+                  albumId: album.id,
                   albumTitle: album.title,
                   artist: album.artist,
                   width: 62,
@@ -325,6 +326,7 @@ class MetroNowPlayingScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: AlbumCoverImage(
+                albumId: track.albumId,
                 albumTitle: track.album,
                 artist: track.artist,
                 fit: BoxFit.contain,
